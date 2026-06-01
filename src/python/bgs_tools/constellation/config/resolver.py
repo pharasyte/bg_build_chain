@@ -2,6 +2,7 @@ import json
 import os
 from dataclasses import dataclass
 
+from bgs_tools.constellation.commands import CommandConfigError, normalize_commands
 from bgs_tools.constellation.config.arguments import build_parser
 from bgs_tools.constellation.config.constants import CONFIG_DEFAULTS, DEFAULT_IMPORT, DEFAULT_OUTPUT
 
@@ -10,6 +11,7 @@ from bgs_tools.constellation.config.constants import CONFIG_DEFAULTS, DEFAULT_IM
 class BuildConfig:
     args: object
     values: dict
+    project_root: str
     verbose: bool
     project_namespace: str | None
     preprocessor_imports: list[str]
@@ -19,6 +21,7 @@ class BuildConfig:
     assets_dir: str | None
     assets: list[str]
     extras: list[dict]
+    commands: dict[str, list]
     compiler_path: str
     build_dir: str
 
@@ -123,6 +126,7 @@ def resolve_import_dirs(config):
 
 
 def resolve_config(argv=None):
+    project_root = os.path.abspath(os.getcwd())
     parser = build_parser()
     args = parser.parse_args(argv)
 
@@ -146,10 +150,16 @@ def resolve_config(argv=None):
 
     build_dir = os.path.abspath(args.build_dir if args.build_dir else config.get("build_dir", "build"))
     output_dir = verify_or_create_directory("output", config.get("output_dir", DEFAULT_OUTPUT))
+    try:
+        commands = normalize_commands(config.get("commands", {}))
+    except CommandConfigError as exc:
+        print(exc)
+        raise SystemExit(1) from exc
 
     return BuildConfig(
         args=args,
         values=config,
+        project_root=project_root,
         verbose=verbose,
         project_namespace=config.get("project_namespace"),
         preprocessor_imports=coerce_preprocessor_imports(config),
@@ -159,6 +169,7 @@ def resolve_config(argv=None):
         assets_dir=config.get("assets_dir"),
         assets=config.get("assets", []),
         extras=config.get("extras", []),
+        commands=commands,
         compiler_path=config.get("compiler_path", CONFIG_DEFAULTS["compiler_path"]),
         build_dir=build_dir,
     )

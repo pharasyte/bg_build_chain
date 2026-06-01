@@ -9,6 +9,7 @@ from bgs_tools.constellation.compile import (
     prepare_build_dir,
     stage_source_files,
 )
+from bgs_tools.constellation.commands import CommandHookError, run_commands
 from bgs_tools.constellation.config import resolve_config
 from bgs_tools.constellation.config.constants import GREEN, RESET
 from bgs_tools.constellation.packaging import copy_assets, copy_extras, mirror_source
@@ -78,8 +79,23 @@ def run_debug_preprocessor(build_config):
 def compile_items(build_items, build_config):
     staged_import_dir = os.path.join(build_config.build_dir, "src")
     import_dir = [staged_import_dir] + list(build_config.import_dir)
+    successful_items = []
 
-    def mirror_successful_source(item):
+    compile_build_items(
+        build_items,
+        import_dir,
+        build_config.output_dir,
+        build_config.compiler_path,
+        verbose=build_config.verbose,
+        continue_on_error=bool(option(build_config, "continue_on_error", False)),
+        on_success=successful_items.append,
+    )
+    return successful_items
+
+
+def mirror_successful_sources(build_items, build_config):
+    staged_import_dir = os.path.join(build_config.build_dir, "src")
+    for item in build_items:
         stage_root = item.stage_root or staged_import_dir
         mirror_source(
             item.staged_path,
@@ -88,19 +104,23 @@ def compile_items(build_items, build_config):
             verbose=build_config.verbose,
         )
 
-    return compile_build_items(
-        build_items,
-        import_dir,
-        build_config.output_dir,
-        build_config.compiler_path,
-        verbose=build_config.verbose,
-        continue_on_error=bool(option(build_config, "continue_on_error", False)),
-        on_success=mirror_successful_source,
-    )
+
+def run_lifecycle_commands(build_config, hook_name):
+    run_commands(build_config.commands, hook_name, build_config.project_root, verbose=build_config.verbose)
 
 
 def main(argv=None):
     build_config = resolve_config(argv)
+    dry_run_level = option(build_config, "dry_run_level")
+    hooks_enabled = not dry_run_level and not option(build_config, "debug_preprocessor", False)
+
+    try:
+        if hooks_enabled:
+            run_lifecycle_commands(build_config, "start")
+    except CommandHookError as exc:
+        print(exc)
+        raise SystemExit(1) from exc
+
     prepare_build_dir(build_config.build_dir)
     print(f"{GREEN}Build directory: {build_config.build_dir}{RESET}")
     validate_compiler(build_config.compiler_path)
@@ -117,8 +137,6 @@ def main(argv=None):
     else:
         print("Please specify either --file or --folder.")
         return
-
-    dry_run_level = option(build_config, "dry_run_level")
 
     if dry_run_level == "collectFiles":
         print_collection_dry_run(build_items)
@@ -137,15 +155,33 @@ def main(argv=None):
                 print(results)
                 return
 
-        compile_items(build_items, build_config)
+        if hooks_enabled:
+            run_lifecycle_commands(build_config, "post_preprocess")
+
+        successful_items = compile_items(build_items, build_config)
+
+        if hooks_enabled:
+            run_lifecycle_commands(build_config, "post_compile")
+
+        mirror_successful_sources(successful_items, build_config)
     except PreprocessorError as exc:
         print(exc)
         raise SystemExit(1) from exc
     except BGBCompileError as exc:
         raise SystemExit(1) from exc
+    except CommandHookError as exc:
+        print(exc)
+        raise SystemExit(1) from exc
 
     copy_extras(build_config.extras)
     copy_assets(build_config.assets, build_config.assets_dir)
+
+    try:
+        if hooks_enabled:
+            run_lifecycle_commands(build_config, "post_build")
+    except CommandHookError as exc:
+        print(exc)
+        raise SystemExit(1) from exc
 
 
 if __name__ == "__main__":

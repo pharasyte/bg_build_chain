@@ -18,6 +18,7 @@ Its active responsibilities are:
 - Resolve direct and transitive Papyrus import directories from `import_projects`.
 - Compile either one file or a whole folder tree of `.psc` files.
 - Mirror source files into a deployment source tree via `copy_source_to`.
+- Run optional project-defined lifecycle commands around preprocessing, compilation, and final file movement.
 - Copy plugin assets into an assets directory after compilation.
 
 It also contains an aspirational macro/preprocessor system, but that subsystem is not fully integrated or feature-complete.
@@ -91,11 +92,15 @@ The constellation flow in `src/python/bgs_tools/constellation/main.py` is the ac
 
 1. Parse CLI arguments and load `.dev/project.json` through `bgs_tools.constellation.config`.
 2. Merge CLI values over config values and resolve recursive `import_projects`.
-3. Recreate `build_dir` and stage selected `.psc` files under `build_dir/src`.
-4. Run the constellation preprocessor frontend over staged files unless disabled.
-5. Compile staged files rather than original source files.
-6. Mirror transpiled staged source files to `copy_source_to` after successful compilation.
-7. Copy configured extras and plugin assets through `bgs_tools.constellation.packaging`.
+3. Run configured `commands.start` hooks unless this is a dry run or debug-preprocessor run.
+4. Recreate `build_dir` and stage selected `.psc` files under `build_dir/src`.
+5. Run the constellation preprocessor frontend over staged files unless disabled.
+6. Run configured `commands.post_preprocess` hooks unless this is a dry run.
+7. Compile staged files rather than original source files and track which items compiled successfully.
+8. Run configured `commands.post_compile` hooks unless this is a dry run.
+9. Mirror successfully compiled transpiled staged source files to `copy_source_to`.
+10. Copy configured extras and plugin assets through `bgs_tools.constellation.packaging`.
+11. Run configured `commands.post_build` hooks unless this is a dry run.
 
 Constellation notes:
 
@@ -107,7 +112,8 @@ Constellation notes:
 - Constellation was validated against `.dev/if_it_aint_broke` using the same `.dev/project.json` as legacy `bgbc.py`.
 - Stable parity signals matched between the two entry points: same relative output file set, same layout, same byte lengths, and matching hashes for deterministic copied outputs.
 - Raw `.pex` hashes are not a reliable byte-for-byte parity signal because repeated legacy builds also produce different `.pex` hashes.
-- Source mirroring through `copy_source_to` copies the post-transpile staged source file, not the original authoring source.
+- Source mirroring through `copy_source_to` copies the post-transpile staged source file, not the original authoring source, and still mirrors only files that compiled successfully.
+- `commands.post_compile` runs before source mirroring, `extras`, and `assets`, so project-owned native build scripts can stage artifacts for the final file movement phase without adding native-build concepts to Constellation.
 
 ## Config Model
 
@@ -125,6 +131,7 @@ Fields known to be active in the current implementation include:
 - `assets_dir`
 - `assets`
 - `build_dir`
+- `commands`
 
 Fields that exist in argument parsing but are not part of a fully realized modern flow should be treated cautiously.
 
@@ -135,6 +142,7 @@ Important current detail:
 Additional current detail:
 
 - `build_dir` is an active part of the constellation build path rather than a recreated-but-unused directory.
+- `commands` is a Constellation-only lifecycle hook object. Supported canonical hooks are `start`, `post_preprocess`, `post_compile`, and `post_build`. Hook entries may be command strings, argv lists, or command objects with `command`, `cwd`, `env`, `shell`, and `name`. A direct JSON list of strings is treated as one argv command; use command objects when a hook needs multiple shell-string commands. Relative command `cwd` values resolve against the project root captured before Constellation changes directories.
 
 ## Module Layout
 
@@ -148,6 +156,7 @@ Additional current detail:
 ### Constellation Components
 
 - `src/python/bgs_tools/constellation/config/`
+- `src/python/bgs_tools/constellation/commands.py`
 - `src/python/bgs_tools/constellation/preprocessor/`
 - `src/python/bgs_tools/constellation/compile/`
 - `src/python/bgs_tools/constellation/packaging/`
@@ -155,6 +164,7 @@ Additional current detail:
 The boundary lines are:
 
 - config owns argument parsing, config loading/saving, config merging, output directory validation, and recursive import project resolution.
+- commands owns lifecycle hook normalization, hook-name validation, command cwd/env handling, subprocess execution, and nonzero hook failures.
 - preprocessor owns staged-file preprocessing hooks, Tree-sitter parser integration, normalized AST lifting, transform passes, emission, and debug metadata.
 - compile owns file discovery, filter semantics, source staging, and compiler subprocess execution.
 - packaging owns source mirroring, extras copying, and flat asset copying.
@@ -162,6 +172,7 @@ The boundary lines are:
 Current state of those boundaries:
 
 - config is implemented and used by the constellation entry point.
+- commands is implemented and used by the constellation entry point for `start`, `post_preprocess`, `post_compile`, and `post_build` hooks.
 - compile is implemented, including staged source copying under `build_dir/src`.
 - packaging is implemented for source mirroring, extras, and assets.
 - preprocessor now runs a compiler-shaped pipeline in normal builds: Tree-sitter parse adapter, normalized AST lift, transform passes, and emitter.
