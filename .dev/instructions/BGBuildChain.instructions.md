@@ -20,6 +20,7 @@ Its active responsibilities are:
 - Mirror source files into a deployment source tree via `copy_source_to`.
 - Run optional project-defined lifecycle commands around preprocessing, compilation, and final file movement.
 - Copy plugin assets into an assets directory after compilation.
+- Optionally create missing output and deployment target directories for non-interactive builds.
 
 It also contains an aspirational macro/preprocessor system, but that subsystem is not fully integrated or feature-complete.
 
@@ -114,6 +115,7 @@ Constellation notes:
 - Raw `.pex` hashes are not a reliable byte-for-byte parity signal because repeated legacy builds also produce different `.pex` hashes.
 - Source mirroring through `copy_source_to` copies the post-transpile staged source file, not the original authoring source, and still mirrors only files that compiled successfully.
 - `commands.post_compile` runs before source mirroring, `extras`, and `assets`, so project-owned native build scripts can stage artifacts for the final file movement phase without adding native-build concepts to Constellation.
+- `--auto-create-dirs` or `auto_create_dirs: true` creates missing Constellation output and deployment destination directories instead of prompting for `output_dir`; it does not create source, import, compiler, or command working directories.
 
 ## Config Model
 
@@ -132,6 +134,7 @@ Fields known to be active in the current implementation include:
 - `assets`
 - `build_dir`
 - `commands`
+- `auto_create_dirs`
 
 Fields that exist in argument parsing but are not part of a fully realized modern flow should be treated cautiously.
 
@@ -143,6 +146,7 @@ Additional current detail:
 
 - `build_dir` is an active part of the constellation build path rather than a recreated-but-unused directory.
 - `commands` is a Constellation-only lifecycle hook object. Supported canonical hooks are `start`, `post_preprocess`, `post_compile`, and `post_build`. Hook entries may be command strings, argv lists, or command objects with `command`, `cwd`, `env`, `shell`, and `name`. A direct JSON list of strings is treated as one argv command; use command objects when a hook needs multiple shell-string commands. Relative command `cwd` values resolve against the project root captured before Constellation changes directories.
+- `auto_create_dirs` is a Constellation option for non-interactive builds. It bypasses the missing `output_dir` prompt and allows file extras to create missing destination parent directories. It does not loosen validation for input paths.
 
 ## Module Layout
 
@@ -262,7 +266,7 @@ Treat this as unfinished behavior unless you are explicitly restoring or redesig
 - There is also intentional overlap between legacy `bgbc.py` behavior and the new constellation packages while parity is maintained.
 - The git handler has side effects both at import time and during normal builds.
 - Some defaults still reflect older Caprica-era assumptions even when the configured compiler is the Creation Kit Papyrus compiler.
-- Interactive directory prompts in `verify_or_create_directory()` can make automation awkward.
+- Interactive directory prompts in `verify_or_create_directory()` remain the default and can make automation awkward unless Constellation is run with `--auto-create-dirs` or `auto_create_dirs: true`.
 - The preprocessor frontend is present, but the Papyrus grammar is not complete yet.
 - The constellation preprocessor has Tree-sitter integration points, but this repository does not yet ship a compiled Papyrus Tree-sitter grammar module.
 - `$LinkQuest(...)` is now represented through the normalized frontend pipeline, but its directive recognition is still intentionally narrow while the real Papyrus grammar grows.

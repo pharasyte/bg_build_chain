@@ -2,10 +2,14 @@ import os
 import shutil
 
 
-def recursive_copy(src, dest):
+def recursive_copy(src, dest, auto_create_dirs=False):
     if os.path.isdir(src):
         shutil.copytree(src, dest, dirs_exist_ok=True)
     else:
+        if auto_create_dirs:
+            parent_dir = os.path.dirname(dest)
+            if parent_dir:
+                os.makedirs(parent_dir, exist_ok=True)
         shutil.copy(src, dest)
 
 
@@ -27,7 +31,7 @@ def mirror_source(source_path, copy_source_to=None, base_path=None, verbose=Fals
     return destination
 
 
-def copy_extras(extras):
+def copy_extras(extras, auto_create_dirs=False):
     for extra in extras:
         extra_src = extra.get("src")
         extra_dest = extra.get("dest")
@@ -41,7 +45,7 @@ def copy_extras(extras):
                 else:
                     os.remove(extra_dest)
 
-            recursive_copy(extra_src, extra_dest)
+            recursive_copy(extra_src, extra_dest, auto_create_dirs=auto_create_dirs)
 
 
 def copy_assets(assets, assets_dir):

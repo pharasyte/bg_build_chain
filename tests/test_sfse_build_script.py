@@ -4,9 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SCRIPT_PATH = REPO_ROOT / "scripts" / "build-sfse.ps1"
+from bgs_tools.constellation.resources import write_sfse_build_script
 
 
 def _powershell():
@@ -22,6 +20,7 @@ class SfseBuildScriptTests(unittest.TestCase):
             staged_file = project_root / "dist" / "SFSE" / "Plugins" / "Example" / "config.txt"
             source_file.parent.mkdir(parents=True)
             source_file.write_text("generic", encoding="utf-8")
+            script_path = write_sfse_build_script(project_root)
 
             completed = subprocess.run(
                 [
@@ -30,7 +29,7 @@ class SfseBuildScriptTests(unittest.TestCase):
                     "-ExecutionPolicy",
                     "Bypass",
                     "-File",
-                    str(SCRIPT_PATH),
+                    str(script_path),
                     "-ProjectRoot",
                     str(project_root),
                     "-Clean",
@@ -43,6 +42,16 @@ class SfseBuildScriptTests(unittest.TestCase):
 
             self.assertEqual(0, completed.returncode, completed.stderr + completed.stdout)
             self.assertEqual("generic", staged_file.read_text(encoding="utf-8"))
+
+    def test_write_sfse_build_script_refuses_to_overwrite_by_default(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project_root = Path(temp_dir)
+            script_path = write_sfse_build_script(project_root)
+
+            with self.assertRaises(FileExistsError):
+                write_sfse_build_script(project_root)
+
+            self.assertEqual(script_path, write_sfse_build_script(project_root, overwrite=True))
 
 
 if __name__ == "__main__":

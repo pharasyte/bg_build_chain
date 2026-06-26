@@ -1,6 +1,6 @@
 import argparse
 
-from bgs_tools.constellation.config.constants import DEFAULT_CONFIG, DEFAULT_SRCDIR
+from bgs_tools.constellation.config.constants import DEFAULT_CONFIG
 
 
 DRY_RUN_LEVELS = ["collectFiles", "preprocess"]
@@ -10,7 +10,7 @@ def build_parser():
     parser = argparse.ArgumentParser(description="Wrapper for Caprica compiler.")
     parser.add_argument("--verbose", help="Verbose output", action="store_true")
     parser.add_argument("--file", help="Single file to compile")
-    parser.add_argument("--folder", default=DEFAULT_SRCDIR, help="Folder to search for scripts")
+    parser.add_argument("--folder", default=None, help="Folder to search for scripts (falls back to project.json 'folder', else src/papyrus)")
     parser.add_argument("--filter", help="Filter for file selection (regex or substring)")
     parser.add_argument("--no-recurse", help="Don't recursively search for scripts in folder", action="store_true")
     parser.add_argument("--compiler-mode", help="Compiler to use (default is caprica)", default="caprica", choices=["caprica", "ck"])
@@ -29,6 +29,12 @@ def build_parser():
     parser.add_argument("--dry-run-level", help="Dry run level", choices=DRY_RUN_LEVELS)
     parser.add_argument("--debug-preprocessor", help="Debug the preprocessor", action="store_true")
     parser.add_argument("--build-dir", help="Build directory")
+    parser.add_argument(
+        "--auto-create-dirs",
+        help="Create missing output and deployment directories without prompting",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+    )
     parser.add_argument(
         "--config",
         default=DEFAULT_CONFIG,

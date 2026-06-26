@@ -10,9 +10,9 @@ from unittest.mock import patch
 
 import bgs_tools.constellation.main as constellation_main
 from bgs_tools.constellation.commands import CommandConfigError, CommandHookError, normalize_commands, run_commands
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SFSE_BUILD_SCRIPT = REPO_ROOT / "scripts" / "build-sfse.ps1"
+from bgs_tools.constellation.config.resolver import resolve_config
+from bgs_tools.constellation.packaging.operations import copy_extras
+from bgs_tools.constellation.resources import write_sfse_build_script
 
 
 def _powershell():
@@ -57,6 +57,83 @@ class CommandConfigTests(unittest.TestCase):
                 run_commands(hooks, "start", temp_dir)
 
 
+class AutoCreateDirectoryTests(unittest.TestCase):
+    def test_auto_create_dirs_cli_creates_output_without_prompt(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project_root = Path(temp_dir)
+            dev_root = project_root / ".dev"
+            output_dir = project_root / "missing" / "out"
+            config_path = dev_root / "project.json"
+            dev_root.mkdir()
+            config_path.write_text(
+                json.dumps(
+                    {
+                        "compiler_path": str(project_root / "fake-compiler.exe"),
+                        "import_dir": [],
+                        "output_dir": str(output_dir),
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            original_cwd = os.getcwd()
+            try:
+                os.chdir(project_root)
+                with patch("builtins.input", side_effect=AssertionError("input should not be called")):
+                    build_config = resolve_config(["--config", str(config_path), "--auto-create-dirs"])
+            finally:
+                os.chdir(original_cwd)
+
+            self.assertTrue(output_dir.is_dir())
+            self.assertTrue(build_config.auto_create_dirs)
+
+    def test_no_auto_create_dirs_cli_overrides_config_and_prompts(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            project_root = Path(temp_dir)
+            dev_root = project_root / ".dev"
+            output_dir = project_root / "missing" / "out"
+            config_path = dev_root / "project.json"
+            dev_root.mkdir()
+            config_path.write_text(
+                json.dumps(
+                    {
+                        "auto_create_dirs": True,
+                        "compiler_path": str(project_root / "fake-compiler.exe"),
+                        "import_dir": [],
+                        "output_dir": str(output_dir),
+                    }
+                ),
+                encoding="utf-8",
+            )
+
+            original_cwd = os.getcwd()
+            try:
+                os.chdir(project_root)
+                with patch("builtins.input", return_value="c") as input_mock:
+                    build_config = resolve_config(["--config", str(config_path), "--no-auto-create-dirs"])
+            finally:
+                os.chdir(original_cwd)
+
+            self.assertTrue(output_dir.is_dir())
+            self.assertFalse(build_config.auto_create_dirs)
+            self.assertEqual(1, input_mock.call_count)
+
+    def test_auto_create_dirs_creates_file_extra_parent_directory(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            temp_root = Path(temp_dir)
+            source_file = temp_root / "dist" / "Plugin.dll"
+            dest_file = temp_root / "deploy" / "SFSE" / "Plugins" / "Plugin.dll"
+            source_file.parent.mkdir()
+            source_file.write_text("dll", encoding="utf-8")
+
+            with self.assertRaises(FileNotFoundError):
+                copy_extras([{"src": str(source_file), "dest": str(dest_file)}])
+
+            copy_extras([{"src": str(source_file), "dest": str(dest_file)}], auto_create_dirs=True)
+
+            self.assertEqual("dll", dest_file.read_text(encoding="utf-8"))
+
+
 class CommandLifecycleTests(unittest.TestCase):
     @unittest.skipUnless(_powershell(), "PowerShell is not available")
     def test_hooks_wrap_compile_and_post_compile_artifacts_are_copied(self):
@@ -79,6 +156,7 @@ class CommandLifecycleTests(unittest.TestCase):
             output_dir.mkdir()
             compiler_path.write_text("fake compiler", encoding="utf-8")
             (sfse_source / "Plugin.dll").write_text("dll", encoding="utf-8")
+            sfse_build_script = write_sfse_build_script(project_root)
             (source_root / "TestQuestScript.psc").write_text(
                 textwrap.dedent(
                     """
@@ -109,7 +187,7 @@ class CommandLifecycleTests(unittest.TestCase):
                             "-ExecutionPolicy",
                             "Bypass",
                             "-File",
-                            str(SFSE_BUILD_SCRIPT),
+                            str(sfse_build_script),
                             "-ProjectRoot",
                             str(project_root),
                             "-Clean",

@@ -4,7 +4,9 @@ from dataclasses import dataclass
 
 from bgs_tools.constellation.commands import CommandConfigError, normalize_commands
 from bgs_tools.constellation.config.arguments import build_parser
-from bgs_tools.constellation.config.constants import CONFIG_DEFAULTS, DEFAULT_IMPORT, DEFAULT_OUTPUT
+from bgs_tools.constellation.config.constants import CONFIG_DEFAULTS, DEFAULT_IMPORT, DEFAULT_OUTPUT, DEFAULT_SRCDIR
+
+BOOLEAN_OPTIONAL_ARGS = {"auto_create_dirs"}
 
 
 @dataclass
@@ -24,6 +26,7 @@ class BuildConfig:
     commands: dict[str, list]
     compiler_path: str
     build_dir: str
+    auto_create_dirs: bool
 
 
 def load_config(config_name):
@@ -44,14 +47,23 @@ def merge_config(args, config=None):
     arg_options = [value for value in args.__dir__() if not value.startswith("_")]
 
     for arg_name in arg_options:
-        if getattr(args, arg_name):
-            merged_config[arg_name] = getattr(args, arg_name)
+        arg_value = getattr(args, arg_name)
+        if arg_name in BOOLEAN_OPTIONAL_ARGS:
+            if arg_value is not None:
+                merged_config[arg_name] = arg_value
+        elif arg_value:
+            merged_config[arg_name] = arg_value
 
     return merged_config
 
 
-def verify_or_create_directory(name, directory):
+def verify_or_create_directory(name, directory, auto_create=False):
     if not os.path.exists(directory):
+        if auto_create:
+            print(f"Creating directory {directory}")
+            os.makedirs(directory, exist_ok=True)
+            return directory
+
         dir_exists = False
         while not dir_exists:
             answer = input(f"Directory {directory} does not exist. (c)reate/(m)odify/(e)xit? ")
@@ -74,11 +86,16 @@ def get_project_imports(project_dir, loaded_projects=None):
         loaded_projects = [os.getcwd()]
 
     print(f"Getting imports for {project_dir}")
-    imports = [os.path.join(project_dir, "src", "papyrus")]
-    print(f"Imports: {imports}")
 
     with open(os.path.join(project_dir, ".dev", "project.json"), "r", encoding="utf-8") as config_file:
         project_config = json.load(config_file)
+
+    # The project's Papyrus source dir = its project.json "folder" (default src/papyrus),
+    # mirroring how the main build resolves --folder. Lets an importer find scripts that
+    # have moved out of src/papyrus.
+    src_dir = os.path.normpath(os.path.join(project_dir, project_config.get("folder", DEFAULT_SRCDIR)))
+    imports = [src_dir]
+    print(f"Imports: {imports}")
 
     imports = list(set(imports + project_config.get("import_dir", [])))
     import_projects = project_config.get("import_projects", [])
@@ -149,7 +166,8 @@ def resolve_config(argv=None):
         print(f"Using config:\n{pretty_config}")
 
     build_dir = os.path.abspath(args.build_dir if args.build_dir else config.get("build_dir", "build"))
-    output_dir = verify_or_create_directory("output", config.get("output_dir", DEFAULT_OUTPUT))
+    auto_create_dirs = bool(config.get("auto_create_dirs", False))
+    output_dir = verify_or_create_directory("output", config.get("output_dir", DEFAULT_OUTPUT), auto_create=auto_create_dirs)
     try:
         commands = normalize_commands(config.get("commands", {}))
     except CommandConfigError as exc:
@@ -172,4 +190,5 @@ def resolve_config(argv=None):
         commands=commands,
         compiler_path=config.get("compiler_path", CONFIG_DEFAULTS["compiler_path"]),
         build_dir=build_dir,
+        auto_create_dirs=auto_create_dirs,
     )

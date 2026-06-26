@@ -11,7 +11,7 @@ from bgs_tools.constellation.compile import (
 )
 from bgs_tools.constellation.commands import CommandHookError, run_commands
 from bgs_tools.constellation.config import resolve_config
-from bgs_tools.constellation.config.constants import GREEN, RESET
+from bgs_tools.constellation.config.constants import DEFAULT_SRCDIR, GREEN, RESET
 from bgs_tools.constellation.packaging import copy_assets, copy_extras, mirror_source
 from bgs_tools.constellation.preprocessor import PreprocessorError, preprocess_build_items, preprocess_file
 
@@ -132,11 +132,11 @@ def main(argv=None):
 
     if option(build_config, "file"):
         build_items = stage_single_file(option(build_config, "file"), build_config.build_dir)
-    elif option(build_config, "folder"):
-        build_items = stage_folder(option(build_config, "folder"), build_config)
     else:
-        print("Please specify either --file or --folder.")
-        return
+        # folder precedence: CLI --folder > project.json "folder" > DEFAULT_SRCDIR.
+        # (--folder now defaults to None so a project.json key is no longer clobbered.)
+        folder = option(build_config, "folder") or DEFAULT_SRCDIR
+        build_items = stage_folder(folder, build_config)
 
     if dry_run_level == "collectFiles":
         print_collection_dry_run(build_items)
@@ -173,7 +173,7 @@ def main(argv=None):
         print(exc)
         raise SystemExit(1) from exc
 
-    copy_extras(build_config.extras)
+    copy_extras(build_config.extras, auto_create_dirs=build_config.auto_create_dirs)
     copy_assets(build_config.assets, build_config.assets_dir)
 
     try:
