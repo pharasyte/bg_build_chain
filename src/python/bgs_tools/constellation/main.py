@@ -7,6 +7,7 @@ from bgs_tools.constellation.compile import (
     compile_build_items,
     filter_script_files,
     prepare_build_dir,
+    stage_source_file_at,
     stage_source_files,
 )
 from bgs_tools.constellation.commands import CommandHookError, run_commands
@@ -22,6 +23,7 @@ from bgs_tools.constellation.packaging import (
     mirror_source,
 )
 from bgs_tools.constellation.preprocessor import PreprocessorError, preprocess_build_items, preprocess_file
+from bgs_tools.constellation.preprocessor.lift import parse_script_name
 
 
 def verbose_print(verbose, message):
@@ -40,11 +42,52 @@ def validate_compiler(compiler_path):
         raise SystemExit(1)
 
 
-def stage_single_file(file_path, build_dir):
+def is_inside(path, directory):
+    path = os.path.normcase(os.path.abspath(path))
+    directory = os.path.normcase(os.path.abspath(directory))
+    return path.startswith(directory + os.sep)
+
+
+def namespaced_relative_path(file_path):
+    """Derive a stage-relative path from the file's ScriptName declaration.
+
+    The compiler resolves a script's namespace from its path relative to the
+    import root, so `ScriptName a:b:Thing` has to stage at a\\b\\Thing.psc.
+    Returns None when the script is not namespaced or has no declaration.
+    """
+    try:
+        with open(file_path, "r", encoding="utf-8", errors="replace") as source_file:
+            script_name = parse_script_name(source_file.read())
+    except OSError:
+        return None
+
+    if not script_name or ":" not in script_name:
+        return None
+
+    parts = script_name.split(":")
+    extension = os.path.splitext(file_path)[1]
+    return os.path.join(*parts[:-1], parts[-1] + extension)
+
+
+def stage_single_file(file_path, build_config):
     file_path = os.path.abspath(file_path)
+    folder = option(build_config, "folder") or DEFAULT_SRCDIR
+    source_folder = os.path.abspath(os.path.join(build_config.project_root, folder))
+
+    # Staging from the file's own parent directory would discard the namespace
+    # directories the compiler needs, so prefer the project's source folder.
+    if is_inside(file_path, source_folder):
+        os.chdir(source_folder)
+        return stage_source_files([file_path], source_folder, build_config.build_dir)
+
+    relative_path = namespaced_relative_path(file_path)
+    if relative_path:
+        os.chdir(os.path.dirname(file_path))
+        return stage_source_file_at(file_path, relative_path, build_config.build_dir)
+
     source_root = os.path.dirname(file_path)
     os.chdir(source_root)
-    return stage_source_files([file_path], source_root, build_dir)
+    return stage_source_files([file_path], source_root, build_config.build_dir)
 
 
 def stage_folder(folder, build_config):
@@ -72,7 +115,7 @@ def run_debug_preprocessor(build_config):
         print("Please specify a file to debug the preprocessor.")
         raise SystemExit(1)
 
-    build_items = stage_single_file(file_path, build_config.build_dir)
+    build_items = stage_single_file(file_path, build_config)
     results = preprocess_file(
         build_items[0].staged_path,
         build_config.output_dir,
@@ -158,7 +201,7 @@ def main(argv=None):
         run_debug_preprocessor(build_config)
 
     if option(build_config, "file"):
-        build_items = stage_single_file(option(build_config, "file"), build_config.build_dir)
+        build_items = stage_single_file(option(build_config, "file"), build_config)
     else:
         # folder precedence: CLI --folder > project.json "folder" > DEFAULT_SRCDIR.
         # (--folder now defaults to None so a project.json key is no longer clobbered.)

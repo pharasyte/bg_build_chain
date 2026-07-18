@@ -32,6 +32,30 @@ def get_staged_path(original_path, source_root, stage_root):
     return os.path.join(stage_root, relative_path)
 
 
+def stage_source_file_at(original_path, relative_path, build_dir):
+    """Stage one file at an explicit stage-relative path.
+
+    Used when the staged layout cannot be derived from the file's location on
+    disk, e.g. a namespaced script built with --file from outside the project's
+    source folder, whose namespace comes from its ScriptName declaration.
+    """
+    original_path = os.path.abspath(str(original_path))
+    stage_root = get_stage_root(build_dir)
+    staged_path = os.path.join(stage_root, relative_path)
+    Path(staged_path).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(original_path, staged_path)
+
+    return [
+        BuildItem(
+            original_path=original_path,
+            staged_path=staged_path,
+            source_root=os.path.dirname(original_path),
+            relative_path=relative_path,
+            stage_root=stage_root,
+        )
+    ]
+
+
 def stage_source_files(files, source_root, build_dir):
     source_root = os.path.abspath(source_root)
     stage_root = get_stage_root(build_dir)

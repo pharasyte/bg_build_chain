@@ -111,6 +111,7 @@ Constellation notes:
 - An imported project's import root resolves in this order: its dev deploy destination plus `Scripts/Source` when that directory exists on disk, then legacy `copy_source_to` when it exists, then its raw source folder. Each resolution prints which path it used. Deployed source is preferred because it contains post-transpile source for files that actually compiled and persists between builds, whereas `build_dir/package` is wiped every run.
 - Constellation now performs staged-file rewriting in normal builds when supported directives are present.
 - The staged source root is added to the compiler import path so namespaced scripts compile correctly from `build_dir/src`.
+- Staged layout must preserve a script's namespace directories, because the compiler derives a script's namespace from its path relative to the import root. Folder mode stages relative to the source folder. `--file` mode stages relative to the configured source folder when the target is inside it, and otherwise falls back to the namespace implied by its `ScriptName` declaration; non-namespaced scripts stage flat.
 - Constellation was validated against `.dev/if_it_aint_broke` using the same `.dev/project.json` as legacy `bgbc.py`.
 - Stable parity signals matched between the two entry points: same relative output file set, same layout, same byte lengths, and matching hashes for deterministic copied outputs.
 - Raw `.pex` hashes are not a reliable byte-for-byte parity signal because repeated legacy builds also produce different `.pex` hashes.
@@ -311,7 +312,7 @@ Treat this as unfinished behavior unless you are explicitly restoring or redesig
 - The constellation preprocessor has Tree-sitter integration points, but this repository does not yet ship a compiled Papyrus Tree-sitter grammar module.
 - `$LinkQuest(...)` is now represented through the normalized frontend pipeline, but its directive recognition is still intentionally narrow while the real Papyrus grammar grows.
 - The Papyrus compiler does not appear to emit deterministic `.pex` binaries across repeated identical builds, so parity validation should compare stable output shape and copied-file results rather than raw `.pex` hashes alone.
-- `--file` single-file mode stages from the target file's parent directory instead of the configured source folder, so namespace directories are discarded. Namespaced scripts fail to compile with "filename does not match script name", and successfully built non-namespaced scripts mirror to the wrong path. Folder mode is unaffected. Analysis and a proposed fix are recorded in `docs/plans/2026-07-17-mo2-package-deploy-plan.md`.
+- `--file` single-file mode previously staged from the target file's parent directory, discarding namespace directories; that is fixed. It now stages relative to the configured source folder when the file is inside it, and otherwise derives the staged path from the script's `ScriptName` declaration.
 - Import resolution through a dependency's dev deploy destination checks only that the directory exists. It does not build the dependency and does not detect staleness, so an out-of-date dependency silently hands stale source to its importers.
 
 ## Guidance For Copilot When Editing This Project

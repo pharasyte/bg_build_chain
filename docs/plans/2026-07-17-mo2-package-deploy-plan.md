@@ -290,7 +290,10 @@ The repository instructions explicitly require updates when config fields, outpu
 
 Checkpoint per stage; split any stage exceeding roughly 300 changed lines.
 
-## Appendix: Follow-Up Defect — `--file` mode flattens namespaced scripts (found 2026-07-18)
+## Appendix: Follow-Up Defect — `--file` mode flattens namespaced scripts (found and fixed 2026-07-18)
+
+> **Fixed.** Implemented as described below: `stage_single_file(...)` now takes the whole `BuildConfig`, stages relative to the configured source folder when the target is inside it, and otherwise derives the staged path from the script's `ScriptName` declaration via the new `stage_source_file_at(...)` helper. Non-namespaced and out-of-tree plain scripts keep the old flat behavior. Covered by `tests/test_constellation_single_file_staging.py`; verified live by rebuilding the script that originally failed. The `os.chdir` watch item turned out to be inert.
+
 
 Discovered while fixing an unrelated compile error during Stage 5 Phase 3. Not caused by the package/deploy work; pre-existing and independent of package mode.
 
