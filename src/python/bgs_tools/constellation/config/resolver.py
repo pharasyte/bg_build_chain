@@ -189,6 +189,9 @@ def normalize_deploy_targets(deploy):
         elif "mode" in target:
             print(f"Deploy target '{name}': 'mode' only applies to folder targets.")
             raise SystemExit(1)
+        elif not target.get("version"):
+            print(f"Deploy target '{name}' requires a 'version' for the archive name.")
+            raise SystemExit(1)
 
         targets[name] = target
     return targets

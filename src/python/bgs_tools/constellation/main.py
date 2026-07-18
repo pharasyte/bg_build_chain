@@ -12,7 +12,15 @@ from bgs_tools.constellation.compile import (
 from bgs_tools.constellation.commands import CommandHookError, run_commands
 from bgs_tools.constellation.config import resolve_config
 from bgs_tools.constellation.config.constants import DEFAULT_SRCDIR, GREEN, RESET
-from bgs_tools.constellation.packaging import copy_assets, copy_extras, mirror_source
+from bgs_tools.constellation.packaging import (
+    PackagingError,
+    assemble_extras,
+    assemble_plugins,
+    copy_assets,
+    copy_extras,
+    deploy_package,
+    mirror_source,
+)
 from bgs_tools.constellation.preprocessor import PreprocessorError, preprocess_build_items, preprocess_file
 
 
@@ -109,6 +117,21 @@ def run_lifecycle_commands(build_config, hook_name):
     run_commands(build_config.commands, hook_name, build_config.project_root, verbose=build_config.verbose)
 
 
+def package_and_deploy(build_config):
+    assemble_extras(build_config.package_extras, build_config.package_root, build_config.project_root)
+    # Folder (dev) deploys exclude plugins: the CK owns them in place at the
+    # destination. Archive deploys must ship them.
+    if build_config.deploy_target["type"] == "zip":
+        assemble_plugins(build_config.assets, build_config.package_root, verbose=build_config.verbose)
+    copy_assets(build_config.assets, build_config.assets_dir)
+    deploy_package(
+        build_config.package_root,
+        build_config.deploy_target,
+        build_config.package_name,
+        verbose=build_config.verbose,
+    )
+
+
 def main(argv=None):
     build_config = resolve_config(argv)
     dry_run_level = option(build_config, "dry_run_level")
@@ -177,8 +200,15 @@ def main(argv=None):
         print(exc)
         raise SystemExit(1) from exc
 
-    copy_extras(build_config.extras, auto_create_dirs=build_config.auto_create_dirs)
-    copy_assets(build_config.assets, build_config.assets_dir)
+    if build_config.package_mode:
+        try:
+            package_and_deploy(build_config)
+        except PackagingError as exc:
+            print(exc)
+            raise SystemExit(1) from exc
+    else:
+        copy_extras(build_config.extras, auto_create_dirs=build_config.auto_create_dirs)
+        copy_assets(build_config.assets, build_config.assets_dir)
 
     try:
         if hooks_enabled:

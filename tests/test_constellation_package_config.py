@@ -187,6 +187,15 @@ class PackageModeErrorTests(PackageConfigTestCase):
         self.assertEqual(1, result.exit_code)
         self.assertIn("invalid type", result.output)
 
+    def test_zip_target_without_version_errors(self):
+        config = self.package_config()
+        del config["deploy"]["dist"]["version"]
+
+        result = self.resolve(config, ["--target", "dist"])
+
+        self.assertEqual(1, result.exit_code)
+        self.assertIn("requires a 'version'", result.output)
+
     def test_missing_dest_errors(self):
         config = self.package_config()
         del config["deploy"]["dev"]["dest"]
