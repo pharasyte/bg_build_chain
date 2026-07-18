@@ -307,9 +307,9 @@ Checkpoint per stage; split any stage exceeding roughly 300 changed lines.
   - [x] Step 3.1: Implement the folder (dev) deployer
   - [x] Step 3.2: Implement the zip (dist) deployer
   - [x] Step 3.3: Wire target dispatch into `main.py`
-- [ ] Stage 4: Dependency Import Resolution Through the Dev Deploy Destination
-  - [ ] Step 4.1: Resolve imports via `deploy.dev.dest`
-  - [ ] Step 4.2: Amend the superset frontend plan
+- [x] Stage 4: Dependency Import Resolution Through the Dev Deploy Destination
+  - [x] Step 4.1: Resolve imports via `deploy.dev.dest`
+  - [x] Step 4.2: Amend the superset frontend plan
 - [ ] Stage 5: Consumer Migration
   - [ ] Step 5.1: Migrate the three consumer configs
   - [ ] Step 5.2: Run a full dev deploy of each migrated project

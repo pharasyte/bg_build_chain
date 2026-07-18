@@ -100,20 +100,52 @@ def verify_or_create_directory(name, directory, auto_create=False):
     return directory
 
 
+def resolve_project_import_root(project_dir, project_config):
+    # Prefer the dependency's dev deploy destination: it holds post-preprocess
+    # source for files that actually compiled, and persists between builds
+    # (unlike the package tree under build_dir).
+    deploy = project_config.get("deploy")
+    dev_target = deploy.get("dev") if isinstance(deploy, dict) else None
+    if isinstance(dev_target, dict) and dev_target.get("type") == "folder" and dev_target.get("dest"):
+        dest = dev_target["dest"]
+        if not os.path.isabs(dest):
+            dest = os.path.join(project_dir, dest)
+        deployed_source = os.path.normpath(os.path.join(dest, "Scripts", "Source"))
+        if os.path.isdir(deployed_source):
+            print(f"Import {project_dir}: using dev deploy source {deployed_source}")
+            return deployed_source
+
+    # Legacy fallback for dependencies that haven't migrated to package mode.
+    copy_source_to = project_config.get("copy_source_to")
+    if copy_source_to and os.path.isdir(copy_source_to):
+        print(f"Import {project_dir}: using copy_source_to mirror {copy_source_to}")
+        return os.path.normpath(copy_source_to)
+
+    # Raw authored source: the project.json "folder" (default src/papyrus),
+    # mirroring how the main build resolves --folder.
+    src_dir = os.path.normpath(os.path.join(project_dir, project_config.get("folder", DEFAULT_SRCDIR)))
+    print(f"Import {project_dir}: using raw source {src_dir}")
+    return src_dir
+
+
 def get_project_imports(project_dir, loaded_projects=None):
     if loaded_projects is None:
         loaded_projects = [os.getcwd()]
 
     print(f"Getting imports for {project_dir}")
 
-    with open(os.path.join(project_dir, ".dev", "project.json"), "r", encoding="utf-8") as config_file:
+    project_config_path = os.path.join(project_dir, ".dev", "project.json")
+    if not os.path.isfile(project_config_path):
+        print(
+            f"Imported project {project_dir} has no .dev\\project.json. "
+            "Check the 'import_projects' entry: the path may be stale or the project may not have a constellation config."
+        )
+        raise SystemExit(1)
+
+    with open(project_config_path, "r", encoding="utf-8") as config_file:
         project_config = json.load(config_file)
 
-    # The project's Papyrus source dir = its project.json "folder" (default src/papyrus),
-    # mirroring how the main build resolves --folder. Lets an importer find scripts that
-    # have moved out of src/papyrus.
-    src_dir = os.path.normpath(os.path.join(project_dir, project_config.get("folder", DEFAULT_SRCDIR)))
-    imports = [src_dir]
+    imports = [resolve_project_import_root(project_dir, project_config)]
     print(f"Imports: {imports}")
 
     imports = list(set(imports + project_config.get("import_dir", [])))
