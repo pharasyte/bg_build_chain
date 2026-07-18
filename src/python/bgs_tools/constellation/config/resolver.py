@@ -8,6 +8,10 @@ from bgs_tools.constellation.config.constants import CONFIG_DEFAULTS, DEFAULT_IM
 
 BOOLEAN_OPTIONAL_ARGS = {"auto_create_dirs"}
 
+DEPLOY_TYPES = ("folder", "zip")
+DEPLOY_MODES = ("merge", "mirror")
+PACKAGE_IGNORED_KEYS = ("output_dir", "copy_source_to", "extras")
+
 
 @dataclass
 class BuildConfig:
@@ -27,6 +31,21 @@ class BuildConfig:
     compiler_path: str
     build_dir: str
     auto_create_dirs: bool
+    package_mode: bool = False
+    package_name: str | None = None
+    package_extras: list[dict] | None = None
+    deploy_targets: dict[str, dict] | None = None
+    target: str | None = None
+
+    @property
+    def package_root(self):
+        return os.path.join(self.build_dir, "package") if self.package_mode else None
+
+    @property
+    def deploy_target(self):
+        if not self.package_mode:
+            return None
+        return self.deploy_targets[self.target]
 
 
 def load_config(config_name):
@@ -142,6 +161,70 @@ def resolve_import_dirs(config):
     return import_dir
 
 
+def normalize_deploy_targets(deploy):
+    if not isinstance(deploy, dict) or not deploy:
+        print("'deploy' must be a non-empty object mapping target names to target configs.")
+        raise SystemExit(1)
+
+    targets = {}
+    for name, target in deploy.items():
+        if not isinstance(target, dict):
+            print(f"Deploy target '{name}' must be an object.")
+            raise SystemExit(1)
+
+        target = dict(target)
+        target_type = target.get("type")
+        if target_type not in DEPLOY_TYPES:
+            print(f"Deploy target '{name}' has invalid type {target_type!r} (expected one of: {', '.join(DEPLOY_TYPES)}).")
+            raise SystemExit(1)
+        if not target.get("dest"):
+            print(f"Deploy target '{name}' requires a 'dest'.")
+            raise SystemExit(1)
+
+        if target_type == "folder":
+            mode = target.setdefault("mode", "merge")
+            if mode not in DEPLOY_MODES:
+                print(f"Deploy target '{name}' has invalid mode {mode!r} (expected one of: {', '.join(DEPLOY_MODES)}).")
+                raise SystemExit(1)
+        elif "mode" in target:
+            print(f"Deploy target '{name}': 'mode' only applies to folder targets.")
+            raise SystemExit(1)
+
+        targets[name] = target
+    return targets
+
+
+def normalize_package_extras(extras):
+    if not isinstance(extras, list):
+        print("'package.extras' must be a list of {src, dest} objects.")
+        raise SystemExit(1)
+
+    for extra in extras:
+        if not isinstance(extra, dict) or not extra.get("src") or not extra.get("dest"):
+            print(f"Package extra {extra!r} must be an object with 'src' and 'dest'.")
+            raise SystemExit(1)
+        if "remove_dest" in extra:
+            print("Package extras do not support 'remove_dest': package destinations are always fresh.")
+            raise SystemExit(1)
+    return extras
+
+
+def select_deploy_target(deploy_targets, config):
+    target = config.get("target") or "dev"
+    if target not in deploy_targets:
+        available = ", ".join(sorted(deploy_targets))
+        print(f"Deploy target '{target}' is not defined in the 'deploy' section (available: {available}).")
+        raise SystemExit(1)
+
+    deploy_mode = config.get("deploy_mode")
+    if deploy_mode:
+        if deploy_targets[target].get("type") != "folder":
+            print(f"--deploy-mode only applies to folder deploy targets; '{target}' is a {deploy_targets[target]['type']} target.")
+            raise SystemExit(1)
+        deploy_targets[target]["mode"] = deploy_mode
+    return target
+
+
 def resolve_config(argv=None):
     project_root = os.path.abspath(os.getcwd())
     parser = build_parser()
@@ -167,7 +250,47 @@ def resolve_config(argv=None):
 
     build_dir = os.path.abspath(args.build_dir if args.build_dir else config.get("build_dir", "build"))
     auto_create_dirs = bool(config.get("auto_create_dirs", False))
-    output_dir = verify_or_create_directory("output", config.get("output_dir", DEFAULT_OUTPUT), auto_create=auto_create_dirs)
+
+    deploy = config.get("deploy")
+    package_mode = deploy is not None
+    if not package_mode and (config.get("target") or config.get("deploy_mode")):
+        print("--target/--deploy-mode require a 'deploy' section in the project config (package mode).")
+        raise SystemExit(1)
+
+    package_name = None
+    package_extras = []
+    deploy_targets = None
+    target = None
+
+    if package_mode:
+        deploy_targets = normalize_deploy_targets(deploy)
+        target = select_deploy_target(deploy_targets, config)
+
+        package = config.get("package") or {}
+        package_name = package.get("name") or os.path.basename(project_root)
+        package_extras = normalize_package_extras(package.get("extras", []))
+
+        for ignored_key in PACKAGE_IGNORED_KEYS:
+            if config.get(ignored_key):
+                print(f"Warning: '{ignored_key}' is ignored in package mode; the package tree owns that location.")
+
+        # The package tree owns compile output and mirrored source.
+        output_dir = os.path.join(build_dir, "package", "Scripts")
+        copy_source_to = os.path.join(output_dir, "Source")
+        extras = []
+
+        for target_config in deploy_targets.values():
+            if not os.path.isabs(target_config["dest"]):
+                target_config["dest"] = os.path.join(project_root, target_config["dest"])
+
+        selected = deploy_targets[target]
+        if selected["type"] == "folder":
+            selected["dest"] = verify_or_create_directory("deploy", selected["dest"], auto_create=auto_create_dirs)
+    else:
+        output_dir = verify_or_create_directory("output", config.get("output_dir", DEFAULT_OUTPUT), auto_create=auto_create_dirs)
+        copy_source_to = config.get("copy_source_to")
+        extras = config.get("extras", [])
+
     try:
         commands = normalize_commands(config.get("commands", {}))
     except CommandConfigError as exc:
@@ -183,12 +306,17 @@ def resolve_config(argv=None):
         preprocessor_imports=coerce_preprocessor_imports(config),
         import_dir=resolve_import_dirs(config),
         output_dir=output_dir,
-        copy_source_to=config.get("copy_source_to"),
+        copy_source_to=copy_source_to,
         assets_dir=config.get("assets_dir"),
         assets=config.get("assets", []),
-        extras=config.get("extras", []),
+        extras=extras,
         commands=commands,
         compiler_path=config.get("compiler_path", CONFIG_DEFAULTS["compiler_path"]),
         build_dir=build_dir,
         auto_create_dirs=auto_create_dirs,
+        package_mode=package_mode,
+        package_extras=package_extras,
+        package_name=package_name,
+        deploy_targets=deploy_targets,
+        target=target,
     )

@@ -30,6 +30,18 @@ def build_parser():
     parser.add_argument("--debug-preprocessor", help="Debug the preprocessor", action="store_true")
     parser.add_argument("--build-dir", help="Build directory")
     parser.add_argument(
+        "--target",
+        choices=["dev", "dist"],
+        default=None,
+        help="Deploy target to run (package mode only; default dev)",
+    )
+    parser.add_argument(
+        "--deploy-mode",
+        choices=["merge", "mirror"],
+        default=None,
+        help="Override the selected folder deploy target's sync mode (package mode only)",
+    )
+    parser.add_argument(
         "--auto-create-dirs",
         help="Create missing output and deployment directories without prompting",
         action=argparse.BooleanOptionalAction,
