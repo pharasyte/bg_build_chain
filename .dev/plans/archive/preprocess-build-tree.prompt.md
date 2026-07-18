@@ -1,5 +1,7 @@
 # bgbc Preprocess Build Tree Plan
 
+> **Archived:** this plan targeted the legacy `bgs_tools.build.bgbc` monolith. Its staged-build-tree concept was instead implemented in `bgs_tools.constellation` (see the constellation drop-in build tree plan, also archived). Kept for historical context only.
+
 Plan Date: 2026-05-10
 
 ## Goal

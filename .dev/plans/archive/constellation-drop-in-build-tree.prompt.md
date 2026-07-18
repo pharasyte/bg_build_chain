@@ -1,5 +1,7 @@
 # Constellation Drop-In Build Tree Plan
 
+> **Archived:** implemented. The `bgs_tools.constellation` package described here (`config/`, `preprocessor/`, `compile/`, `packaging/`, `main.py`) exists and matches this plan's boundary map. Kept for historical context only.
+
 Plan Date: 2026-05-10
 
 ## Goal
