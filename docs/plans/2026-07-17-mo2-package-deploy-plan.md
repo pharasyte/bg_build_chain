@@ -288,11 +288,60 @@ The repository instructions explicitly require updates when config fields, outpu
 
 Checkpoint per stage; split any stage exceeding roughly 300 changed lines.
 
+## Appendix: Follow-Up Defect — `--file` mode flattens namespaced scripts (found 2026-07-18)
+
+Discovered while fixing an unrelated compile error during Stage 5 Phase 3. Not caused by the package/deploy work; pre-existing and independent of package mode.
+
+### Symptom
+
+```
+python -m bgs_tools.constellation --file "src\papyrus\pharasyte\iiab\gameplay\GravJumpTransitSimulationQuest.psc"
+=> build\src\GravJumpTransitSimulationQuest.psc(0,0): filename does not match script name:
+   pharasyte:iiab:gameplay:gravjumptransitsimulationquest
+```
+
+The same script compiles cleanly in folder mode. Single-file mode is therefore unusable for any namespaced script, which is every script in `if_it_aint_broke`, `libpharasyte`, and `pharasyte_widget_host`.
+
+### Root cause
+
+`stage_single_file(...)` in `main.py` sets `source_root = os.path.dirname(file_path)` — the file's immediate parent directory. `stage_source_files(...)` then computes `relative_path = os.path.relpath(original_path, source_root)`, which collapses to the bare filename, so the file stages to `build\src\<basename>.psc` with its namespace directories discarded.
+
+`stage_folder(...)` does not have this problem because it passes the whole source folder as `source_root`, so relative paths retain `pharasyte\iiab\gameplay\...`.
+
+The Papyrus compiler derives a script's expected namespace from its path relative to the import root. Since `compile_items(...)` prepends the staged root (`build_dir\src`) to the import path, a script declaring `ScriptName pharasyte:iiab:gameplay:GravJumpTransitSimulationQuest` must be staged at `build\src\pharasyte\iiab\gameplay\GravJumpTransitSimulationQuest.psc`. Flattening breaks that contract.
+
+### Second-order effect
+
+The same flattening corrupts source mirroring. `mirror_successful_sources(...)` computes the deploy-relative path from `item.stage_root`, so a single-file build publishes the script to `Scripts\Source\<basename>.psc` instead of `Scripts\Source\pharasyte\iiab\gameplay\<basename>.psc` — a stray duplicate at the mirror root, in both legacy and package mode. Any fix must correct staging (the shared root cause), not special-case the compiler invocation.
+
+`run_debug_preprocessor(...)` also calls `stage_single_file(...)` and inherits the same flattening.
+
+### Proposed fix
+
+Resolve the single-file `source_root` the same way folder mode does, instead of from the file's parent:
+
+1. Compute the source folder with the existing precedence — CLI `--folder` > `project.json` `folder` > `DEFAULT_SRCDIR` — resolved against the project root.
+2. If the target file is inside that folder, use the folder as `source_root` so `relpath` preserves the namespace directories.
+3. If it is not inside (an absolute path to a file elsewhere), fall back to today's parent-directory behavior, which is already correct for non-namespaced scripts.
+
+Preferred handling for case 3 when the out-of-tree file *is* namespaced: parse the `ScriptName` declaration and synthesize the namespace directories under the stage root (`pharasyte:iiab:gameplay:X` → `pharasyte\iiab\gameplay\X.psc`). This derives the staged layout from the compiler's actual contract rather than from directory conventions, and the preprocessor already parses `ScriptName` for `$LinkQuest(...)`, so the capability exists. Failing that, emit a clear error naming the mismatch instead of letting the compiler produce its cryptic message.
+
+Watch item: `stage_single_file(...)` calls `os.chdir(source_root)`; the fix changes that working directory from the file's parent to the source folder root (matching folder mode). Config paths are absolutized during resolution and hooks use `build_config.project_root`, so this should be safe, but it needs verification rather than assumption.
+
+### Validation
+
+- Single-file build of a namespaced script compiles and stages to the correct namespace path.
+- Its mirrored source lands at the correct nested path, with no stray file at the mirror root.
+- Single-file build of a non-namespaced script still works.
+- `--debug-preprocessor` on a namespaced file stages to the same corrected path.
+- Folder-mode builds are unchanged.
+
 ## Future Work (explicitly out of scope)
 
 - **Fomod generation**: write `fomod/ModuleConfig.xml` + `info.xml` into the package tree before `deploy_zip`, driven by a `package.fomod` config section.
 - **Version from git tag**: derive `deploy.dist.version` from `git describe` when unset.
 - **Legacy path retirement**: once all consumers are migrated and stable, delete the legacy tail in `main.py` and the deprecated config keys.
+- **`--file` mode namespace fix**: see the follow-up defect appendix above. Independent of package mode; can land before or after the remaining stages.
 
 ## Appendix: Stage 5 Execution Plan (added 2026-07-18)
 
