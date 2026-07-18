@@ -119,11 +119,11 @@ def run_lifecycle_commands(build_config, hook_name):
 
 def package_and_deploy(build_config):
     assemble_extras(build_config.package_extras, build_config.package_root, build_config.project_root)
-    # Folder (dev) deploys exclude plugins: the CK owns them in place at the
-    # destination. Archive deploys must ship them.
+    # Plugins are only ever read, never written: the CK owns them in place in the
+    # MO2 folder, and repository copies are maintained by hand. Folder (dev)
+    # deploys leave them alone entirely; archive deploys ship a copy.
     if build_config.deploy_target["type"] == "zip":
         assemble_plugins(build_config.assets, build_config.package_root, verbose=build_config.verbose)
-    copy_assets(build_config.assets, build_config.assets_dir)
     deploy_package(
         build_config.package_root,
         build_config.deploy_target,

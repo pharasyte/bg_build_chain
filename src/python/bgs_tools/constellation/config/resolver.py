@@ -10,7 +10,12 @@ BOOLEAN_OPTIONAL_ARGS = {"auto_create_dirs"}
 
 DEPLOY_TYPES = ("folder", "zip")
 DEPLOY_MODES = ("merge", "mirror")
-PACKAGE_IGNORED_KEYS = ("output_dir", "copy_source_to", "extras")
+PACKAGE_IGNORED_KEYS = {
+    "output_dir": "the package tree owns that location",
+    "copy_source_to": "the package tree owns that location",
+    "extras": "use 'package.extras' instead",
+    "assets_dir": "package mode never writes plugins back to the repository",
+}
 
 
 @dataclass
@@ -305,9 +310,9 @@ def resolve_config(argv=None):
         package_name = package.get("name") or os.path.basename(project_root)
         package_extras = normalize_package_extras(package.get("extras", []))
 
-        for ignored_key in PACKAGE_IGNORED_KEYS:
+        for ignored_key, reason in PACKAGE_IGNORED_KEYS.items():
             if config.get(ignored_key):
-                print(f"Warning: '{ignored_key}' is ignored in package mode; the package tree owns that location.")
+                print(f"Warning: '{ignored_key}' is ignored in package mode; {reason}.")
 
         # The package tree owns compile output and mirrored source.
         output_dir = os.path.join(build_dir, "package", "Scripts")

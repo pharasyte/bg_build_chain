@@ -178,8 +178,8 @@ class PackageModeEndToEndTests(unittest.TestCase):
             # The CK-owned plugin at the destination is never touched by a dev deploy.
             self.assertEqual("ck-owned", (dev_dest / "MyMod.esm").read_text(encoding="utf-8"))
             self.assertFalse((dev_dest / "optional").exists())
-            # Archival still runs.
-            self.assertTrue((project_root / "assets" / "MyMod.esm").is_file())
+            # Plugins are never written back to the repository.
+            self.assertFalse((project_root / "assets").exists())
 
     def test_dist_target_zips_package_with_plugin_routing(self):
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -199,6 +199,9 @@ class PackageModeEndToEndTests(unittest.TestCase):
             self.assertNotIn("MyMod.esp", names)
             # The dev destination is untouched by a dist build.
             self.assertFalse((project_root / "deploy_dev").exists())
+            # Plugins are read from the MO2 folder, never written back to the repo.
+            self.assertFalse((project_root / "assets").exists())
+            self.assertTrue((project_root / "mo2_mod" / "MyMod.esm").is_file())
 
     def test_dist_target_fails_hard_on_missing_plugin_asset(self):
         with tempfile.TemporaryDirectory() as temp_dir:

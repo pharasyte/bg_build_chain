@@ -19,7 +19,7 @@ The package never exists as a first-class artifact anywhere.
 
 ## Design Decisions (settled 2026-07-17)
 
-1. **Plugins**: `assets` remains the plugin channel. Dev deploys **exclude** plugins entirely (the CK owns them in place in the MO2 dev folder). Dist builds **include** them with MO2-aware placement: `.esm` files at the package root, `.esp` files under `optional/` so MO2 does not enable them by default.
+1. **Plugins**: `assets` remains the plugin channel, and in package mode it is **read-only**. Dev deploys **exclude** plugins entirely (the CK owns them in place in the MO2 dev folder). Dist builds **include** them with MO2-aware placement: `.esm` files at the package root, `.esp` files under `optional/` so MO2 does not enable them by default. *(Amended 2026-07-18: the reverse-flow `copy_assets` archival does **not** run in package mode. Repository copies of plugins are maintained by hand — the build never writes them. `assets_dir` is therefore ignored in package mode.)*
 2. **Dependency import resolution**: cross-project imports resolve through a dependency's **dev deploy destination** (`deploy.dev.dest` + `Scripts\Source`) instead of `copy_source_to`. This supersedes Phase 8 of `docs/plans/2026-07-16-papyrus-superset-frontend-plan.md`, which must be amended.
 3. **Dev deploy sync semantics**: a per-target `mode` of `"merge"` (default) or `"mirror"`. Merge is additive copy-over. Mirror replaces each package top-level entry in the destination before copying, leaving everything else in the destination (CK-owned plugins, unrelated files) untouched.
 4. **`remove_dest` is removed from extras**: inside the package tree, every destination is intrinsically fresh (the package directory is recreated each build), so the flag is meaningless in the new model. Files are always overwritten; directories are always assembled clean. Legacy mode (see Stage 1) keeps honoring the flag unchanged.
@@ -44,7 +44,7 @@ New sections in `.dev/project.json` (presence of `deploy` opts a project into th
 - `deploy.dev.mode` — `"merge"` (default) or `"mirror"` per decision 3.
 - `deploy.dist.dest` — directory for the produced zip, project-root-relative or absolute. Created automatically.
 - `deploy.dist.version` — version string for the archive name. (Future: derive from git tag.)
-- In the new model, top-level `output_dir` and `copy_source_to` are ignored with a warning if present — the package tree owns those locations. `assets`/`assets_dir` keep their current archival meaning and additionally feed dist plugin packaging.
+- In the new model, top-level `output_dir`, `copy_source_to`, `extras`, and `assets_dir` are ignored with a warning if present. `assets` is read-only: it names the plugin files to ship in dist archives and is never written back to the repository.
 
 Package tree layout assembled under `build_dir/package/`:
 
@@ -137,10 +137,10 @@ Decision 1: dev builds never touch plugins (CK owns them in the MO2 dev folder);
 
 **Technical Implementation:**
 
-- Source the plugin files from the configured `assets` paths directly (the MO2 dev folder copies — the CK's most current output), not from the `assets_dir` archive.
-- On a dist build, a missing listed asset is a **hard error** — a dist zip missing its plugin is broken by construction. (Legacy/dev behavior of the archival step stays skip-with-message.)
+- Source the plugin files from the configured `assets` paths directly (the MO2 dev folder copies — the CK's most current output).
+- On a dist build, a missing listed asset is a **hard error** — a dist zip missing its plugin is broken by construction.
 - Route by extension: `.esm` → `package_root/`, `.esp` → `package_root/optional/`. Any other extension → package root, with a note in verbose output.
-- Keep the existing `copy_assets` archival step (`assets` → `assets_dir`) running on every build as today; on dist builds it doubles as the "publish plugin state into the repo" record of what was shipped.
+- Do **not** run the `copy_assets` archival step in package mode: the build never writes plugins back into the repository. Legacy mode keeps it unchanged.
 
 ## Stage 3: Deploy Targets
 
@@ -181,7 +181,7 @@ A zip of the package tree is directly installable by MO2. Root-level layout (no 
 
 **Action Directive:**
 
-In package mode, replace the `mirror_successful_sources` + `copy_extras` + `copy_assets` tail of `main()` with: mirror into package → assemble extras → (dist only) assemble plugins → run `copy_assets` archival → dispatch the selected deploy target → `post_build` hooks.
+In package mode, replace the `mirror_successful_sources` + `copy_extras` + `copy_assets` tail of `main()` with: mirror into package → assemble extras → (dist only) assemble plugins → dispatch the selected deploy target → `post_build` hooks.
 
 **Rationale:**
 
