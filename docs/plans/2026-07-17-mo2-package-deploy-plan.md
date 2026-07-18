@@ -299,10 +299,10 @@ Checkpoint per stage; split any stage exceeding roughly 300 changed lines.
 - [x] Stage 1: Config Schema and Mode Detection
   - [x] Step 1.1: Parse `package` and `deploy` sections into `BuildConfig`
   - [x] Step 1.2: Add the `--target` CLI flag
-- [ ] Stage 2: Package Assembly
-  - [ ] Step 2.1: Redirect compile output and source mirroring into the package tree
-  - [ ] Step 2.2: Assemble package extras
-  - [ ] Step 2.3: Package plugins for dist builds
+- [x] Stage 2: Package Assembly
+  - [x] Step 2.1: Redirect compile output and source mirroring into the package tree
+  - [x] Step 2.2: Assemble package extras
+  - [x] Step 2.3: Package plugins for dist builds
 - [ ] Stage 3: Deploy Targets
   - [ ] Step 3.1: Implement the folder (dev) deployer
   - [ ] Step 3.2: Implement the zip (dist) deployer

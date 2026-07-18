@@ -122,6 +122,10 @@ def main(argv=None):
         raise SystemExit(1) from exc
 
     prepare_build_dir(build_config.build_dir)
+    if build_config.package_mode:
+        # In package mode output_dir points inside the freshly wiped build dir;
+        # the compiler expects it to exist.
+        os.makedirs(build_config.output_dir, exist_ok=True)
     print(f"{GREEN}Build directory: {build_config.build_dir}{RESET}")
     validate_compiler(build_config.compiler_path)
 

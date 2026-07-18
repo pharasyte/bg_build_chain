@@ -1,0 +1,2 @@
+class PackagingError(Exception):
+    pass
