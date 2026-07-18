@@ -380,6 +380,18 @@ Ground truth at planning time: all three consumer `project.json` files are git-t
 
 Update memory notes, tick Stage 5, commit in bgBuildChain.
 
+### Execution outcome (2026-07-18)
+
+All three projects migrated and deployed successfully. Manifest diffs showed no removals, no unexpected additions, and plugin files hash-identical in every dev folder — confirming that folder deploys never touch CK-owned plugins. Commits: `f521478` (libpharasyte), `cc78e5f` (pharasyte_widget_host), `9758b23` + `be4eb06` (if_it_aint_broke).
+
+Deviations and findings worth carrying forward:
+
+1. **`pharasyte_message_bridge` was not merely a stale path.** `pyxis_message_bridge` is intentionally native-only now, with its `MessageBridge.psc` deliberately removed. Dependents (`pharasyte_widget_host`, `if_it_aint_broke`) that still call `libpharasyte:MessageBridge` import the deployed scripts via an `import_dir` entry pointing at `...\mods\Pyxis Message Bridge - Development\Scripts\Source`. This is the intended permanent arrangement, not an interim workaround.
+2. **Unmanaged mod assets break dist completeness.** `if_it_aint_broke` shipped `interface\*.swf` and `meshes\...\*.nif` that existed *only* in its MO2 dev folder — unversioned and silently absent from the first dist zip. They are now tracked in the repo and declared as package extras. General rule: anything a mod ships must be a package extra, or dist archives will omit it without warning.
+3. **A pre-existing compile failure surfaced** in `GravJumpTransitSimulationQuest.psc` (uncommitted WIP calling an unimplemented `CleanupTransitPresentation()`); the call was commented out with a TODO to unblock the build. Unrelated to this work.
+4. **`--file` mode defect found** — see the follow-up defect appendix below.
+5. Back-out note: pre-migration configs were preserved as plain files in the session scratchpad because two of the three `project.json` files were untracked at the time (they are tracked now).
+
 ### Back-out plan (layered, cheapest first)
 
 1. **Config revert** — `git restore .dev/project.json` in the affected project repo; legacy mode is fully intact so the old config instantly restores the old pipeline. Rebuild once on the legacy config to re-overwrite the MO2 folder with known-good output.
@@ -404,9 +416,9 @@ Update memory notes, tick Stage 5, commit in bgBuildChain.
 - [x] Stage 4: Dependency Import Resolution Through the Dev Deploy Destination
   - [x] Step 4.1: Resolve imports via `deploy.dev.dest`
   - [x] Step 4.2: Amend the superset frontend plan
-- [ ] Stage 5: Consumer Migration
-  - [ ] Step 5.1: Migrate the three consumer configs
-  - [ ] Step 5.2: Run a full dev deploy of each migrated project
+- [x] Stage 5: Consumer Migration
+  - [x] Step 5.1: Migrate the three consumer configs
+  - [x] Step 5.2: Run a full dev deploy of each migrated project
 - [ ] Stage 6: Validation Against the Scratch Fixture
   - [ ] Step 6.1: Package-mode fixture runs
 - [ ] Stage 7: Documentation and Checkpoints
