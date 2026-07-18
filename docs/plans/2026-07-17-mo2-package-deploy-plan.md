@@ -251,24 +251,26 @@ Build each migrated project with `--target dev` and diff the resulting MO2 mod f
 - Verify `.pex` files land in `<dest>\Scripts`, source in `<dest>\Scripts\Source`, IIAB's SFSE tree in `<dest>\SFSE`, and that plugins/MO2 metadata in the dev folders are untouched.
 - Verify IIAB's compile resolves libpharasyte imports through libpharasyte's dev deploy destination (check the new verbose resolution line).
 
-## Stage 6: Validation Against the Scratch Fixture
+## Stage 6: Validation
 
-### Step 6.1: Package-mode fixture runs
+*Trimmed 2026-07-18.* The scenarios originally planned for a scratch fixture were covered during implementation and Stage 5 execution, so only the genuinely unexercised case was run separately.
+
+Already covered, no fixture run needed:
+
+- Package tree shape, dist zip structure and naming, missing-asset hard failure, `merge` preserving stray destination files, and `--target dist` against a config without a dist target — all covered by unit tests in `tests/test_constellation_package_*.py`, and the first three additionally by the live `if_it_aint_broke` dev and dist builds.
+- Legacy-config regression — covered by unit tests plus the Phase 0 baseline, which built `libpharasyte` on its legacy config against the post-Stage-4 code.
+
+### Step 6.1: Live mirror-mode deploy
 
 **Action Directive:**
 
-Using the scratch-redirected `.dev/if_it_aint_broke` fixture (outputs pointed at `.dev/scratch/`), validate the new model without touching live MO2 folders.
+Exercise `mirror` mode against a real MO2 deployment destination, since it was previously only unit-tested.
 
 **Technical Implementation:**
 
-Validate at least:
+Ran against `libpharasyte` (no plugins, backed up in Phase 0): planted a stale `.pex` and a stale `.psc` inside the package-managed `Scripts/` tree plus an unmanaged file at the destination root, then deployed with `--deploy-mode mirror`.
 
-- package tree shape after a dev-target build: `Scripts/`, `Scripts/Source/`, extras present; **no** plugin files.
-- dist-target build: zip exists at `deploy.dist.dest` with correct `<name>-<version>.zip` name; zip root contains `Scripts/`, extras, `.esm` at root, `.esp` under `optional/`.
-- dist build with a missing listed asset fails hard with a clear message.
-- `merge` deploy leaves a pre-seeded stray file in the destination untouched; `mirror` deploy removes a stale file inside a package-managed top-level entry (e.g. an orphaned `.pex` in `Scripts/`) while leaving a pre-seeded plugin file at the destination root untouched.
-- a legacy config (no `deploy` section) builds byte-for-byte as before, including `remove_dest` extras behavior.
-- `--target dist` against a config with no `dist` target errors clearly.
+Result: both stale files removed, `unmanaged-note.txt` and `meta.ini` preserved, and all 16 `.pex`/`.psc` redeployed intact. Confirms mirror replaces package-managed top-level entries only and never touches unmanaged destination content.
 
 ## Stage 7: Documentation and Checkpoints
 
@@ -419,8 +421,8 @@ Deviations and findings worth carrying forward:
 - [x] Stage 5: Consumer Migration
   - [x] Step 5.1: Migrate the three consumer configs
   - [x] Step 5.2: Run a full dev deploy of each migrated project
-- [ ] Stage 6: Validation Against the Scratch Fixture
-  - [ ] Step 6.1: Package-mode fixture runs
-- [ ] Stage 7: Documentation and Checkpoints
-  - [ ] Step 7.1: Update project instructions
-  - [ ] Step 7.2: Commit checkpoints by stage
+- [x] Stage 6: Validation (trimmed — most scenarios covered by unit tests and Stage 5)
+  - [x] Step 6.1: Live mirror-mode deploy
+- [x] Stage 7: Documentation and Checkpoints
+  - [x] Step 7.1: Update project instructions
+  - [x] Step 7.2: Commit checkpoints by stage
