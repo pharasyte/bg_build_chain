@@ -276,7 +276,7 @@ def select_deploy_target(deploy_targets, config):
 # Name the game being built, refusing a name with no entry in GAME_FLAGS.
 def resolve_game(config):
     game = config.get("game", DEFAULT_GAME)
-    if game not in GAME_FLAGS:
+    if not isinstance(game, str) or game not in GAME_FLAGS:
         available = ", ".join(sorted(GAME_FLAGS))
         print(f"Unknown game {game!r} (available: {available}).")
         raise SystemExit(1)

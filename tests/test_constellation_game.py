@@ -64,6 +64,12 @@ class GameResolutionTests(unittest.TestCase):
         self.assertIn("Unknown game 'fallout4'", output)
         self.assertFalse(self.output_dir.exists())
 
+    def test_non_string_game_exits_with_unknown_game(self):
+        build_config, exit_code, output = self.resolve({"game": ["skyrim"]})
+        self.assertIsNone(build_config)
+        self.assertEqual(exit_code, 1)
+        self.assertIn("Unknown game ['skyrim']", output)
+
 
 if __name__ == "__main__":
     unittest.main()
