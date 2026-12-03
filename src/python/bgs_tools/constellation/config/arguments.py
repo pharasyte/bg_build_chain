@@ -1,6 +1,6 @@
 import argparse
 
-from bgs_tools.constellation.config.constants import DEFAULT_CONFIG
+from bgs_tools.constellation.config.constants import DEFAULT_CONFIG, GAME_FLAGS
 
 
 DRY_RUN_LEVELS = ["collectFiles", "preprocess"]
@@ -15,6 +15,12 @@ def build_parser():
     parser.add_argument("--no-recurse", help="Don't recursively search for scripts in folder", action="store_true")
     parser.add_argument("--compiler-mode", help="Compiler to use (default is caprica)", default="caprica", choices=["caprica", "ck"])
     parser.add_argument("--compiler-path", help="Path to the compiler")
+    parser.add_argument(
+        "--game",
+        choices=sorted(GAME_FLAGS),
+        default=None,
+        help="Game to compile for (falls back to project.json 'game', else starfield)",
+    )
     parser.add_argument("--compiler-args", help="Additional arguments for the compiler")
     parser.add_argument("--import-dir", help="Import directory")
     parser.add_argument("--output-dir", help="Output directory")

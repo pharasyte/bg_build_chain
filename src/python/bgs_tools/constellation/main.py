@@ -137,6 +137,7 @@ def compile_items(build_items, build_config):
         import_dir,
         build_config.output_dir,
         build_config.compiler_path,
+        build_config.game,
         verbose=build_config.verbose,
         continue_on_error=bool(option(build_config, "continue_on_error", False)),
         on_success=successful_items.append,

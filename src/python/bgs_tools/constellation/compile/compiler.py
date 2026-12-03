@@ -1,9 +1,10 @@
 import subprocess
 import sys
 import threading
+from pathlib import Path
 
 from bgs_tools.constellation.compile.errors import BGBCompileError
-from bgs_tools.constellation.config.constants import DEFAULT_CAPRICA, RED, RESET
+from bgs_tools.constellation.config.constants import GAME_FLAGS, RED, RESET
 
 
 def stream_output(pipe, collector, print_output=False):
@@ -33,15 +34,20 @@ def process_errors(output):
         print(f"{RED}{line}{RESET}")
 
 
-def compile_script(script_path, import_dir, output_dir, executable, verbose=False):
+# True when the configured compiler is Caprica, which needs an explicit --game.
+def uses_caprica(executable):
+    return Path(executable).stem.lower() == "caprica"
+
+
+def compile_script(script_path, import_dir, output_dir, executable, game, verbose=False):
     if isinstance(import_dir, list):
         import_dir = ";".join(import_dir)
 
-    cmd = [executable, script_path, "-f=Starfield_Papyrus_Flags.flg", f"-i={import_dir}", f"-o={output_dir}"]
+    cmd = [executable, script_path, f"-f={GAME_FLAGS[game]}", f"-i={import_dir}", f"-o={output_dir}"]
 
-    if executable == DEFAULT_CAPRICA:
+    if uses_caprica(executable):
         cmd.insert(1, "--game")
-        cmd.insert(2, "starfield")
+        cmd.insert(2, game)
 
     if verbose:
         print("Compiling {} with command: {}".format(script_path, " ".join(cmd)))
@@ -63,11 +69,11 @@ def compile_script(script_path, import_dir, output_dir, executable, verbose=Fals
         raise BGBCompileError(f"{RED}Error compiling {script_path}{RESET}")
 
 
-def compile_build_items(build_items, import_dir, output_dir, executable, verbose=False, continue_on_error=False, on_success=None):
+def compile_build_items(build_items, import_dir, output_dir, executable, game, verbose=False, continue_on_error=False, on_success=None):
     failures = []
     for item in build_items:
         try:
-            compile_script(item.staged_path, import_dir, output_dir, executable, verbose=verbose)
+            compile_script(item.staged_path, import_dir, output_dir, executable, game, verbose=verbose)
         except BGBCompileError as error:
             failures.append((item, error))
             if not continue_on_error:
