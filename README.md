@@ -45,6 +45,8 @@ Active fields: `project_namespace`, `verbose`, `game`, `compiler_path`, `import_
 
 `game` is `starfield` or `skyrim` and defaults to `starfield`. It selects the Papyrus flags file, `Starfield_Papyrus_Flags.flg` or `TESV_Papyrus_Flags.flg`, and is passed to Caprica as its `--game` argument. The `--game` option overrides it for one run.
 
+In legacy mode `output_dir` defaults to a Starfield Mod Organizer path. A legacy-mode build whose `game` is not `starfield` and which sets no `output_dir` exits 1.
+
 `commands` is a Constellation-only lifecycle hook object. Canonical hooks are `start`, `post_preprocess`,
 `post_compile`, and `post_build`. Entries may be command strings, argv lists, or command objects with
 `command` / `cwd` / `env` / `shell` / `name`; a relative `cwd` resolves against the project root captured
@@ -118,7 +120,7 @@ docs/plans/          design plans
 
 ## Requirements
 
-Python with `ply>=3.11` and `tree-sitter>=0.22` (see `requirements.txt`), plus a Papyrus compiler — Caprica or the Creation Kit compiler — configured through `compiler_path`. The Creation Kit compiler is per game, and so are the import directories: Skyrim Special Edition keeps its sources and `TESV_Papyrus_Flags.flg` at `Data\Source\Scripts`, Starfield keeps its sources and `Starfield_Papyrus_Flags.flg` at `Data\Scripts\Source`.
+Python with `ply>=3.11` and `tree-sitter>=0.22` (see `requirements.txt`), plus a Papyrus compiler — Caprica or the Creation Kit compiler — configured through `compiler_path`. Constellation treats the compiler as Caprica when the executable's filename stem is `caprica`, in any case. The Creation Kit compiler is per game, and so are the import directories: Skyrim Special Edition keeps its sources and `TESV_Papyrus_Flags.flg` at `Data\Source\Scripts`, Starfield keeps its sources and `Starfield_Papyrus_Flags.flg` at `Data\Scripts\Source`.
 
 ---
 
