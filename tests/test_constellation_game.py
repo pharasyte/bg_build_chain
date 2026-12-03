@@ -17,12 +17,14 @@ class GameResolutionTests(unittest.TestCase):
         self.temp_root = Path(self._temp.name)
         self.output_dir = self.temp_root / "out"
 
-    def resolve(self, extra_config=None, argv=()):
+    def resolve(self, extra_config=None, argv=(), omit=()):
         project_root = self.temp_root / "project"
         dev_root = project_root / ".dev"
         dev_root.mkdir(parents=True, exist_ok=True)
         config = {"import_dir": [], "output_dir": str(self.output_dir)}
         config.update(extra_config or {})
+        for key in omit:
+            config.pop(key)
         config_path = dev_root / "project.json"
         config_path.write_text(json.dumps(config), encoding="utf-8")
 
@@ -69,6 +71,13 @@ class GameResolutionTests(unittest.TestCase):
         self.assertIsNone(build_config)
         self.assertEqual(exit_code, 1)
         self.assertIn("Unknown game ['skyrim']", output)
+
+    def test_non_starfield_game_without_output_dir_exits(self):
+        with patch("bgs_tools.constellation.config.resolver.verify_or_create_directory", side_effect=AssertionError("no directory may be created")):
+            build_config, exit_code, output = self.resolve({"game": "skyrim", "auto_create_dirs": True}, omit=("output_dir",))
+        self.assertIsNone(build_config)
+        self.assertEqual(exit_code, 1)
+        self.assertIn("Game 'skyrim' has no default output directory", output)
 
 
 if __name__ == "__main__":

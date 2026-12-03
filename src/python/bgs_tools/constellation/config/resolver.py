@@ -346,6 +346,10 @@ def resolve_config(argv=None):
         if selected["type"] == "folder":
             selected["dest"] = verify_or_create_directory("deploy", selected["dest"], auto_create=auto_create_dirs)
     else:
+        # DEFAULT_OUTPUT is a Starfield Mod Organizer path.
+        if "output_dir" not in config and game != DEFAULT_GAME:
+            print(f"Game {game!r} has no default output directory; set 'output_dir' or a 'deploy' section.")
+            raise SystemExit(1)
         output_dir = verify_or_create_directory("output", config.get("output_dir", DEFAULT_OUTPUT), auto_create=auto_create_dirs)
         copy_source_to = config.get("copy_source_to")
         extras = config.get("extras", [])
