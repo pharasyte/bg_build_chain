@@ -9,7 +9,6 @@ DEFAULT_CONFIG = ".\\.dev\\project.json"
 DEFAULT_SRCDIR = "src\\papyrus"
 DEFAULT_IMPORT = ["F:\\SteamLibrary\\steamapps\\common\\Starfield\\Data\\Scripts\\Source\\Base"]
 DEFAULT_OUTPUT = "F:\\Mod Files\\Starfield\\MO2\\overwrite\\scripts"
-DEFAULT_CAPRICA = "F:\\SteamLibrary\\steamapps\\common\\Starfield\\Data\\scripts\\Source\\User"
 DEFAULT_GAME = "starfield"
 
 # Papyrus flags file per game, keyed by the name a project.json "game" field
