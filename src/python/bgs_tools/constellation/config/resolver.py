@@ -4,7 +4,14 @@ from dataclasses import dataclass
 
 from bgs_tools.constellation.commands import CommandConfigError, normalize_commands
 from bgs_tools.constellation.config.arguments import build_parser
-from bgs_tools.constellation.config.constants import CONFIG_DEFAULTS, DEFAULT_IMPORT, DEFAULT_OUTPUT, DEFAULT_SRCDIR
+from bgs_tools.constellation.config.constants import (
+    CONFIG_DEFAULTS,
+    DEFAULT_GAME,
+    DEFAULT_IMPORT,
+    DEFAULT_OUTPUT,
+    DEFAULT_SRCDIR,
+    GAME_FLAGS,
+)
 
 BOOLEAN_OPTIONAL_ARGS = {"auto_create_dirs"}
 
@@ -34,6 +41,7 @@ class BuildConfig:
     extras: list[dict]
     commands: dict[str, list]
     compiler_path: str
+    game: str
     build_dir: str
     auto_create_dirs: bool
     package_mode: bool = False
@@ -265,6 +273,16 @@ def select_deploy_target(deploy_targets, config):
     return target
 
 
+# Name the game being built, refusing a name with no entry in GAME_FLAGS.
+def resolve_game(config):
+    game = config.get("game", DEFAULT_GAME)
+    if game not in GAME_FLAGS:
+        available = ", ".join(sorted(GAME_FLAGS))
+        print(f"Unknown game {game!r} (available: {available}).")
+        raise SystemExit(1)
+    return game
+
+
 def resolve_config(argv=None):
     project_root = os.path.abspath(os.getcwd())
     parser = build_parser()
@@ -288,6 +306,7 @@ def resolve_config(argv=None):
         pretty_config = json.dumps(config, indent=4)
         print(f"Using config:\n{pretty_config}")
 
+    game = resolve_game(config)
     build_dir = os.path.abspath(args.build_dir if args.build_dir else config.get("build_dir", "build"))
     auto_create_dirs = bool(config.get("auto_create_dirs", False))
 
@@ -352,6 +371,7 @@ def resolve_config(argv=None):
         extras=extras,
         commands=commands,
         compiler_path=config.get("compiler_path", CONFIG_DEFAULTS["compiler_path"]),
+        game=game,
         build_dir=build_dir,
         auto_create_dirs=auto_create_dirs,
         package_mode=package_mode,

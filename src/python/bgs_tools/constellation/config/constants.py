@@ -10,6 +10,14 @@ DEFAULT_SRCDIR = "src\\papyrus"
 DEFAULT_IMPORT = ["F:\\SteamLibrary\\steamapps\\common\\Starfield\\Data\\Scripts\\Source\\Base"]
 DEFAULT_OUTPUT = "F:\\Mod Files\\Starfield\\MO2\\overwrite\\scripts"
 DEFAULT_CAPRICA = "F:\\SteamLibrary\\steamapps\\common\\Starfield\\Data\\scripts\\Source\\User"
+DEFAULT_GAME = "starfield"
+
+# Papyrus flags file per game, keyed by the name a project.json "game" field
+# carries. The key is also Caprica's --game argument for that game.
+GAME_FLAGS = {
+    "starfield": "Starfield_Papyrus_Flags.flg",
+    "skyrim": "TESV_Papyrus_Flags.flg",
+}
 
 CONFIG_DEFAULTS = {
     "compiler_path": os.path.join(str(LEGACY_BUILD_DIR), "caprica.exe"),
