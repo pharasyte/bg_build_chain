@@ -1,8 +1,6 @@
 # bgBuildChain
 
-A Python-based **Papyrus build orchestrator** for Bethesda (Starfield) modding projects. It replaces
-per-project wrapper scripts with one configurable entry point that compiles Papyrus, mirrors source, runs
-project-defined lifecycle hooks, and assembles + deploys a mod package.
+A Python-based **Papyrus build orchestrator** for Bethesda modding projects, for Starfield and Skyrim Special Edition. It replaces per-project wrapper scripts with one configurable entry point that compiles Papyrus, mirrors source, runs project-defined lifecycle hooks, and assembles + deploys a mod package.
 
 Licensed MPL-2.0.
 
@@ -43,9 +41,9 @@ python -m bgs_tools.constellation --verbose
 
 ## Configuration (`.dev/project.json`)
 
-Active fields: `project_namespace`, `verbose`, `compiler_path`, `import_projects`, `import_dir`,
-`build_dir`, `commands`, `auto_create_dirs`, `assets`, `package`, `deploy`.
-Legacy-mode only: `output_dir`, `copy_source_to`, `assets_dir`.
+Active fields: `project_namespace`, `verbose`, `game`, `compiler_path`, `import_projects`, `import_dir`, `build_dir`, `commands`, `auto_create_dirs`, `assets`, `package`, `deploy`. Legacy-mode only: `output_dir`, `copy_source_to`, `assets_dir`.
+
+`game` is `starfield` or `skyrim` and defaults to `starfield`. It selects the Papyrus flags file, `Starfield_Papyrus_Flags.flg` or `TESV_Papyrus_Flags.flg`, and is passed to Caprica as its `--game` argument. The `--game` option overrides it for one run.
 
 `commands` is a Constellation-only lifecycle hook object. Canonical hooks are `start`, `post_preprocess`,
 `post_compile`, and `post_build`. Entries may be command strings, argv lists, or command objects with
@@ -120,8 +118,7 @@ docs/plans/          design plans
 
 ## Requirements
 
-Python with `ply>=3.11` and `tree-sitter>=0.22` (see `requirements.txt`), plus a Papyrus compiler — Caprica
-or the Creation Kit compiler — configured through `compiler_path`.
+Python with `ply>=3.11` and `tree-sitter>=0.22` (see `requirements.txt`), plus a Papyrus compiler — Caprica or the Creation Kit compiler — configured through `compiler_path`. The Creation Kit compiler is per game, and so are the import directories: Skyrim Special Edition keeps its sources and `TESV_Papyrus_Flags.flg` at `Data\Source\Scripts`, Starfield keeps its sources and `Starfield_Papyrus_Flags.flg` at `Data\Scripts\Source`.
 
 ---
 
