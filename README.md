@@ -62,7 +62,7 @@ Constellation sets the variables below in the environment of every hook it runs.
 | `CONSTELLATION_TARGET_TYPE` | Deploy target type: `folder` or `zip` | Package mode |
 | `CONSTELLATION_BUILD_DIR` | Absolute `build_dir` | Every run |
 | `CONSTELLATION_PACKAGE_ROOT` | `build_dir/package` | Package mode |
-| `CONSTELLATION_DEPLOY_DEST` | The target's absolute `dest` | Package mode |
+| `CONSTELLATION_DEPLOY_DEST` | The target's `dest`, a relative configured path resolved against the project root, or the path entered at the missing-destination prompt | Package mode |
 | `CONSTELLATION_ARCHIVE_PATH` | `<dest>/<name>-<version>.zip` | Zip targets |
 | `CONSTELLATION_PACKAGE_NAME` | `package.name`, defaulting to the project directory name | Package mode |
 | `CONSTELLATION_VERSION` | The zip target's `version` | Zip targets |
