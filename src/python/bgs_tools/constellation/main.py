@@ -15,6 +15,7 @@ from bgs_tools.constellation.config import resolve_config
 from bgs_tools.constellation.config.constants import DEFAULT_SRCDIR, GREEN, RESET
 from bgs_tools.constellation.packaging import (
     PackagingError,
+    archive_path,
     assemble_extras,
     assemble_plugins,
     copy_assets,
@@ -157,8 +158,57 @@ def mirror_successful_sources(build_items, build_config):
         )
 
 
+# Every variable Constellation owns in a hook's environment, keyed by value.
+HOOK_CONTEXT_NAMES = {
+    "hook": "CONSTELLATION_HOOK",
+    "project_root": "CONSTELLATION_PROJECT_ROOT",
+    "target": "CONSTELLATION_TARGET",
+    "target_type": "CONSTELLATION_TARGET_TYPE",
+    "build_dir": "CONSTELLATION_BUILD_DIR",
+    "package_root": "CONSTELLATION_PACKAGE_ROOT",
+    "deploy_dest": "CONSTELLATION_DEPLOY_DEST",
+    "archive_path": "CONSTELLATION_ARCHIVE_PATH",
+    "package_name": "CONSTELLATION_PACKAGE_NAME",
+    "version": "CONSTELLATION_VERSION",
+    "game": "CONSTELLATION_GAME",
+}
+
+
+# Build-context variables for one hook run: a str sets the variable, None removes it.
+def hook_environment(build_config, hook_name):
+    values = dict.fromkeys(HOOK_CONTEXT_NAMES)
+    values.update(
+        hook=hook_name,
+        project_root=build_config.project_root,
+        build_dir=build_config.build_dir,
+        game=build_config.game,
+    )
+    if build_config.package_mode:
+        target = build_config.deploy_target
+        values.update(
+            target=build_config.target,
+            target_type=target["type"],
+            package_root=build_config.package_root,
+            deploy_dest=target["dest"],
+            package_name=build_config.package_name,
+        )
+        if target["type"] == "zip":
+            version = str(target["version"])
+            values.update(
+                version=version,
+                archive_path=archive_path(target["dest"], build_config.package_name, version),
+            )
+    return {HOOK_CONTEXT_NAMES[key]: value for key, value in values.items()}
+
+
 def run_lifecycle_commands(build_config, hook_name):
-    run_commands(build_config.commands, hook_name, build_config.project_root, verbose=build_config.verbose)
+    run_commands(
+        build_config.commands,
+        hook_name,
+        build_config.project_root,
+        context=hook_environment(build_config, hook_name),
+        verbose=build_config.verbose,
+    )
 
 
 def package_and_deploy(build_config):

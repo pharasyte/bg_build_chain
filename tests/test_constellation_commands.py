@@ -263,6 +263,160 @@ class CommandLifecycleTests(unittest.TestCase):
             self.assertTrue((native_dest / "Plugins" / "Plugin.dll").exists())
 
 
+class HookContextTests(unittest.TestCase):
+    def setUp(self):
+        self._temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._temp.cleanup)
+        self.project_root = Path(self._temp.name) / "project"
+        self.dev_dest = Path(self._temp.name) / "mo2" / "MyMod - Development"
+        self.build_dir = self.project_root / "build"
+
+    def resolve(self, config, argv=()):
+        dev_root = self.project_root / ".dev"
+        dev_root.mkdir(parents=True, exist_ok=True)
+        config_path = dev_root / "project.json"
+        config_path.write_text(json.dumps(config), encoding="utf-8")
+
+        original_cwd = os.getcwd()
+        try:
+            os.chdir(self.project_root)
+            with patch("builtins.input", side_effect=AssertionError("input should not be called")):
+                return resolve_config(["--config", str(config_path), *argv])
+        finally:
+            os.chdir(original_cwd)
+
+    def package_config(self):
+        return {
+            "auto_create_dirs": True,
+            "import_dir": [],
+            "build_dir": str(self.build_dir),
+            "game": "skyrim",
+            "package": {"name": "MyMod"},
+            "deploy": {
+                "dev": {"type": "folder", "dest": str(self.dev_dest)},
+                "dist": {"type": "zip", "dest": "dist", "version": "1.2.3"},
+            },
+        }
+
+    def test_hook_environment_for_folder_target(self):
+        build_config = self.resolve(self.package_config())
+
+        environment = constellation_main.hook_environment(build_config, "post_build")
+
+        self.assertEqual(
+            {
+                "CONSTELLATION_HOOK": "post_build",
+                "CONSTELLATION_PROJECT_ROOT": str(self.project_root),
+                "CONSTELLATION_TARGET": "dev",
+                "CONSTELLATION_TARGET_TYPE": "folder",
+                "CONSTELLATION_BUILD_DIR": str(self.build_dir),
+                "CONSTELLATION_PACKAGE_ROOT": str(self.build_dir / "package"),
+                "CONSTELLATION_DEPLOY_DEST": str(self.dev_dest),
+                "CONSTELLATION_ARCHIVE_PATH": None,
+                "CONSTELLATION_PACKAGE_NAME": "MyMod",
+                "CONSTELLATION_VERSION": None,
+                "CONSTELLATION_GAME": "skyrim",
+            },
+            environment,
+        )
+
+    def test_hook_environment_for_zip_target(self):
+        build_config = self.resolve(self.package_config(), argv=["--target", "dist"])
+
+        environment = constellation_main.hook_environment(build_config, "start")
+
+        dist_dir = self.project_root / "dist"
+        self.assertEqual("start", environment["CONSTELLATION_HOOK"])
+        self.assertEqual("dist", environment["CONSTELLATION_TARGET"])
+        self.assertEqual("zip", environment["CONSTELLATION_TARGET_TYPE"])
+        self.assertEqual(str(dist_dir), environment["CONSTELLATION_DEPLOY_DEST"])
+        self.assertEqual(str(dist_dir / "MyMod-1.2.3.zip"), environment["CONSTELLATION_ARCHIVE_PATH"])
+        self.assertEqual("MyMod", environment["CONSTELLATION_PACKAGE_NAME"])
+        self.assertEqual("1.2.3", environment["CONSTELLATION_VERSION"])
+        self.assertEqual("skyrim", environment["CONSTELLATION_GAME"])
+
+    def test_hook_environment_for_legacy_config(self):
+        output_dir = self.project_root / "out"
+        build_config = self.resolve(
+            {
+                "auto_create_dirs": True,
+                "import_dir": [],
+                "build_dir": str(self.build_dir),
+                "output_dir": str(output_dir),
+            }
+        )
+
+        environment = constellation_main.hook_environment(build_config, "post_compile")
+
+        self.assertEqual("post_compile", environment["CONSTELLATION_HOOK"])
+        self.assertEqual(str(self.project_root), environment["CONSTELLATION_PROJECT_ROOT"])
+        self.assertEqual(str(self.build_dir), environment["CONSTELLATION_BUILD_DIR"])
+        self.assertEqual("starfield", environment["CONSTELLATION_GAME"])
+        for name in (
+            "CONSTELLATION_TARGET",
+            "CONSTELLATION_TARGET_TYPE",
+            "CONSTELLATION_PACKAGE_ROOT",
+            "CONSTELLATION_DEPLOY_DEST",
+            "CONSTELLATION_ARCHIVE_PATH",
+            "CONSTELLATION_PACKAGE_NAME",
+            "CONSTELLATION_VERSION",
+        ):
+            self.assertIsNone(environment[name], name)
+        self.assertEqual(set(constellation_main.HOOK_CONTEXT_NAMES.values()), set(environment))
+
+    def test_main_passes_build_context_to_hooks(self):
+        source_root = self.project_root / "src" / "papyrus"
+        source_root.mkdir(parents=True)
+        (source_root / "TestQuestScript.psc").write_text(
+            "ScriptName TestQuestScript Extends Quest\n",
+            encoding="utf-8",
+        )
+        compiler_path = self.project_root / "fake-compiler.exe"
+        compiler_path.write_text("fake compiler", encoding="utf-8")
+        config = self.package_config()
+        config.update(
+            {
+                "folder": "src/papyrus",
+                "compiler_path": str(compiler_path),
+                "commands": {
+                    "start": _dump_environment_command("start-env.json"),
+                    "post_build": _dump_environment_command("post-build-env.json"),
+                },
+            }
+        )
+        dev_root = self.project_root / ".dev"
+        dev_root.mkdir(parents=True)
+        config_path = dev_root / "project.json"
+        config_path.write_text(json.dumps(config), encoding="utf-8")
+
+        def fake_compile_build_items(build_items, *unused_args, on_success=None, **unused_kwargs):
+            del unused_args, unused_kwargs
+            for item in build_items:
+                if on_success:
+                    on_success(item)
+            return []
+
+        original_cwd = os.getcwd()
+        try:
+            os.chdir(self.project_root)
+            with patch.dict(os.environ, {"CONSTELLATION_VERSION": "inherited"}):
+                with patch.object(constellation_main, "compile_build_items", side_effect=fake_compile_build_items):
+                    constellation_main.main(["--config", str(config_path)])
+        finally:
+            os.chdir(original_cwd)
+
+        start_environment = _read_environment(self.project_root / "start-env.json")
+        post_build_environment = _read_environment(self.project_root / "post-build-env.json")
+        self.assertEqual("start", start_environment["CONSTELLATION_HOOK"])
+        self.assertEqual("post_build", post_build_environment["CONSTELLATION_HOOK"])
+        for environment in (start_environment, post_build_environment):
+            self.assertEqual("dev", environment["CONSTELLATION_TARGET"])
+            self.assertEqual(str(self.dev_dest), environment["CONSTELLATION_DEPLOY_DEST"])
+            self.assertEqual(str(self.build_dir / "package"), environment["CONSTELLATION_PACKAGE_ROOT"])
+            self.assertNotIn("CONSTELLATION_VERSION", environment)
+            self.assertNotIn("CONSTELLATION_ARCHIVE_PATH", environment)
+
+
 def _python_event_command(event_name):
     return [sys.executable, "-c", f"from pathlib import Path; Path('events.log').open('a', encoding='utf-8').write('{event_name}\\n')"]
 

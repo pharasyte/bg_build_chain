@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import bgs_tools.constellation.main as constellation_main
-from bgs_tools.constellation.packaging import PackagingError, deploy_folder, deploy_package, deploy_zip
+from bgs_tools.constellation.packaging import PackagingError, archive_path, deploy_folder, deploy_package, deploy_zip
 
 
 class DeployTestCase(unittest.TestCase):
@@ -83,6 +83,14 @@ class DeployZipTests(DeployTestCase):
 
         with zipfile.ZipFile(archive_path) as archive:
             self.assertIn("extra.txt", archive.namelist())
+
+    def test_returns_archive_path_for_same_arguments(self):
+        dist_dir = self.temp_root / "dist"
+
+        written = deploy_zip(self.package_root, dist_dir, "MyMod", "1.2.3")
+
+        self.assertEqual(archive_path(dist_dir, "MyMod", "1.2.3"), written)
+        self.assertTrue(Path(written).is_file())
 
     def test_missing_version_raises(self):
         with self.assertRaisesRegex(PackagingError, "version"):
