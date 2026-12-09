@@ -52,6 +52,22 @@ In legacy mode `output_dir` defaults to a Starfield Mod Organizer path. A legacy
 `command` / `cwd` / `env` / `shell` / `name`; a relative `cwd` resolves against the project root captured
 before Constellation changes directories.
 
+Constellation sets the variables below in the environment of every hook it runs. In legacy mode only `CONSTELLATION_HOOK`, `CONSTELLATION_PROJECT_ROOT`, `CONSTELLATION_BUILD_DIR` and `CONSTELLATION_GAME` are set. A variable not set for a run is removed from the hook's environment, including a copy inherited from Constellation's own environment. These values override a same-named key in a command's `env`.
+
+| Variable | Value | Set |
+|---|---|---|
+| `CONSTELLATION_HOOK` | Canonical hook name: `start`, `post_preprocess`, `post_compile` or `post_build` | Every run |
+| `CONSTELLATION_PROJECT_ROOT` | Project root, captured before Constellation changes directories | Every run |
+| `CONSTELLATION_TARGET` | Selected deploy target name, such as `dev` or `dist` | Package mode |
+| `CONSTELLATION_TARGET_TYPE` | Deploy target type: `folder` or `zip` | Package mode |
+| `CONSTELLATION_BUILD_DIR` | Absolute `build_dir` | Every run |
+| `CONSTELLATION_PACKAGE_ROOT` | `build_dir/package` | Package mode |
+| `CONSTELLATION_DEPLOY_DEST` | The target's absolute `dest` | Package mode |
+| `CONSTELLATION_ARCHIVE_PATH` | `<dest>/<name>-<version>.zip` | Zip targets |
+| `CONSTELLATION_PACKAGE_NAME` | `package.name`, defaulting to the project directory name | Package mode |
+| `CONSTELLATION_VERSION` | The zip target's `version` | Zip targets |
+| `CONSTELLATION_GAME` | `starfield` or `skyrim` | Every run |
+
 ### Package mode
 
 A `deploy` section opts a project into package mode; without it the legacy packaging path runs unchanged.
