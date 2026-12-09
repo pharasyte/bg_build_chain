@@ -52,7 +52,7 @@ In legacy mode `output_dir` defaults to a Starfield Mod Organizer path. A legacy
 `command` / `cwd` / `env` / `shell` / `name`; a relative `cwd` resolves against the project root captured
 before Constellation changes directories.
 
-Constellation sets the variables below in the environment of every hook it runs. In legacy mode only `CONSTELLATION_HOOK`, `CONSTELLATION_PROJECT_ROOT`, `CONSTELLATION_BUILD_DIR` and `CONSTELLATION_GAME` are set. A variable not set for a run is removed from the hook's environment, including a copy inherited from Constellation's own environment. These values override a same-named key in a command's `env`.
+Constellation sets the variables below in the environment of every hook it runs, overriding a same-named key in a command's `env`. In legacy mode only `CONSTELLATION_HOOK`, `CONSTELLATION_PROJECT_ROOT`, `CONSTELLATION_BUILD_DIR` and `CONSTELLATION_GAME` are set. A variable not set for a run is removed from the hook's environment, including a copy inherited from Constellation's own environment.
 
 | Variable | Value | Set |
 |---|---|---|
