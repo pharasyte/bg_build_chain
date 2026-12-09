@@ -27,15 +27,20 @@ def deploy_folder(package_root, dest, mode="merge", verbose=False):
     return dest
 
 
+# Path of the archive a zip deploy target writes: <dest_dir>/<name>-<version>.zip.
+def archive_path(dest_dir, name, version):
+    return os.path.join(dest_dir, f"{name}-{version}.zip")
+
+
 def deploy_zip(package_root, dest_dir, name, version):
     if not version:
         raise PackagingError("Zip deploy targets require a 'version'.")
 
     os.makedirs(dest_dir, exist_ok=True)
-    archive_base = os.path.join(dest_dir, f"{name}-{version}")
-    archive_path = shutil.make_archive(archive_base, "zip", root_dir=package_root)
-    print(f"{GREEN}Created archive {archive_path}{RESET}")
-    return archive_path
+    path = archive_path(dest_dir, name, version)
+    shutil.make_archive(os.path.splitext(path)[0], "zip", root_dir=package_root)
+    print(f"{GREEN}Created archive {path}{RESET}")
+    return path
 
 
 def deploy_package(package_root, target, package_name, verbose=False):
