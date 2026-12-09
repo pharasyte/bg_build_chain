@@ -56,12 +56,14 @@ def normalize_commands(commands_config):
     return hooks
 
 
-def run_commands(commands, hook_name, project_root, verbose=False):
+# Run every command registered for hook_name; context names variables to set
+# (str) or remove (None) in each command's child environment.
+def run_commands(commands, hook_name, project_root, context=None, verbose=False):
     if hook_name not in SUPPORTED_HOOKS:
         raise CommandHookError(f"Unknown lifecycle hook '{hook_name}'.")
 
     for command in commands.get(hook_name, []):
-        _run_command(command, hook_name, project_root, verbose=verbose)
+        _run_command(command, hook_name, project_root, context=context, verbose=verbose)
 
 
 def _normalize_hook_commands(raw_hook_commands, hook_name):
@@ -128,11 +130,17 @@ def _is_argv_command(value):
     return isinstance(value, list) and all(isinstance(part, str) for part in value)
 
 
-def _run_command(command, hook_name, project_root, verbose=False):
+def _run_command(command, hook_name, project_root, context=None, verbose=False):
     cwd = _resolve_cwd(command.cwd, project_root)
     env = os.environ.copy()
     if command.env:
         env.update(command.env)
+    if context:
+        for name, value in context.items():
+            if value is None:
+                env.pop(name, None)
+            else:
+                env[name] = value
 
     shell = command.shell if command.shell is not None else isinstance(command.command, str)
     display_name = command.name or _display_command(command.command)

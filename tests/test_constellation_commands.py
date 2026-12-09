@@ -56,6 +56,41 @@ class CommandConfigTests(unittest.TestCase):
             with self.assertRaises(CommandHookError):
                 run_commands(hooks, "start", temp_dir)
 
+    def test_run_commands_sets_context_variable(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            hooks = normalize_commands({"start": _dump_environment_command("env.json")})
+
+            run_commands(hooks, "start", temp_dir, context={"CONSTELLATION_TEST_VALUE": "from-context"})
+
+            environment = _read_environment(Path(temp_dir) / "env.json")
+            self.assertEqual("from-context", environment["CONSTELLATION_TEST_VALUE"])
+
+    def test_run_commands_removes_context_variable_set_to_none(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            hooks = normalize_commands({"start": _dump_environment_command("env.json")})
+
+            with patch.dict(os.environ, {"CONSTELLATION_TEST_INHERITED": "parent"}):
+                run_commands(hooks, "start", temp_dir, context={"CONSTELLATION_TEST_INHERITED": None})
+
+            environment = _read_environment(Path(temp_dir) / "env.json")
+            self.assertNotIn("CONSTELLATION_TEST_INHERITED", environment)
+
+    def test_run_commands_context_overrides_static_env(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            hooks = normalize_commands(
+                {
+                    "start": {
+                        "command": _dump_environment_command("env.json"),
+                        "env": {"CONSTELLATION_TEST_VALUE": "from-static-env"},
+                    }
+                }
+            )
+
+            run_commands(hooks, "start", temp_dir, context={"CONSTELLATION_TEST_VALUE": "from-context"})
+
+            environment = _read_environment(Path(temp_dir) / "env.json")
+            self.assertEqual("from-context", environment["CONSTELLATION_TEST_VALUE"])
+
 
 class AutoCreateDirectoryTests(unittest.TestCase):
     def test_auto_create_dirs_cli_creates_output_without_prompt(self):
@@ -230,6 +265,14 @@ class CommandLifecycleTests(unittest.TestCase):
 
 def _python_event_command(event_name):
     return [sys.executable, "-c", f"from pathlib import Path; Path('events.log').open('a', encoding='utf-8').write('{event_name}\\n')"]
+
+
+def _dump_environment_command(file_name):
+    return [sys.executable, "-c", f"import json, os; json.dump(dict(os.environ), open('{file_name}', 'w', encoding='utf-8'))"]
+
+
+def _read_environment(path):
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _append_event(project_root, event_name):
