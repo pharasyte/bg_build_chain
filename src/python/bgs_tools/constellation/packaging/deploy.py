@@ -1,5 +1,6 @@
 import os
 import shutil
+import stat
 
 from bgs_tools.constellation.config.constants import GREEN, RESET
 from bgs_tools.constellation.packaging.errors import PackagingError
@@ -12,10 +13,13 @@ def deploy_folder(package_root, dest, mode="merge", verbose=False):
         src_path = os.path.join(package_root, entry)
         dest_path = os.path.join(dest, entry)
 
-        if mode == "mirror" and os.path.exists(dest_path):
+        if mode == "mirror" and os.path.lexists(dest_path):
             if verbose:
                 print(f"Removing {dest_path} before mirror copy")
-            if os.path.isdir(dest_path) and not os.path.islink(dest_path):
+            # islink() misses Windows junctions. Remove the junction without following it.
+            if os.name == "nt" and os.lstat(dest_path).st_reparse_tag == stat.IO_REPARSE_TAG_MOUNT_POINT:
+                os.rmdir(dest_path)
+            elif os.path.isdir(dest_path) and not os.path.islink(dest_path):
                 shutil.rmtree(dest_path)
             else:
                 os.remove(dest_path)

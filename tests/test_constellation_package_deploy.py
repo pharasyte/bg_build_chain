@@ -54,6 +54,38 @@ class DeployFolderTests(DeployTestCase):
         self.assertEqual("ck-owned", (self.dest / "MyMod.esm").read_text(encoding="utf-8"))
         self.assertEqual("mo2", (self.dest / "meta.ini").read_text(encoding="utf-8"))
 
+    @unittest.skipUnless(os.name == "nt", "Windows directory junctions")
+    def test_mirror_replaces_junction_without_touching_its_target(self):
+        import _winapi
+
+        shared = self.temp_root / "Shared Scripts"
+        shared.mkdir()
+        (shared / "Original.pex").write_text("original", encoding="utf-8")
+        scripts = self.dest / "Scripts"
+        _winapi.CreateJunction(str(shared), str(scripts))
+
+        deploy_folder(self.package_root, self.dest, mode="mirror")
+
+        self.assertEqual("original", (shared / "Original.pex").read_text(encoding="utf-8"))
+        self.assertFalse((shared / "New.pex").exists())
+        self.assertFalse((scripts / "Original.pex").exists())
+        self.assertEqual("pex", (scripts / "New.pex").read_text(encoding="utf-8"))
+
+    @unittest.skipUnless(os.name == "nt", "Windows directory junctions")
+    def test_mirror_replaces_dangling_junction(self):
+        import _winapi
+
+        missing = self.temp_root / "Removed"
+        missing.mkdir()
+        scripts = self.dest / "Scripts"
+        _winapi.CreateJunction(str(missing), str(scripts))
+        missing.rmdir()
+
+        deploy_folder(self.package_root, self.dest, mode="mirror")
+
+        self.assertFalse(missing.exists())
+        self.assertTrue((scripts / "New.pex").is_file())
+
     def test_creates_missing_destination(self):
         new_dest = self.temp_root / "not" / "yet" / "there"
 
